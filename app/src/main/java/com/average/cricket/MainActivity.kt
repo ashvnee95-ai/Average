@@ -121,8 +121,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun review(ocr: String) {
+        val extracted = ScoreParser.parse(ocr)
+        val reviewText = if (extracted.isNotEmpty()) {
+            extracted.joinToString("\n\n--- NEXT SCREENSHOT ---\n\n") { match ->
+                "${match.first.team} | ${match.first.runs}/${match.first.wickets}\n${match.second.team} | ${match.second.runs}/${match.second.wickets}"
+            }
+        } else ocr
         val input = EditText(this).apply {
-            setText(ocr); minLines = 10; gravity = Gravity.TOP
+            setText(reviewText); minLines = 10; gravity = Gravity.TOP
             textSize = 16f
             setPadding(16, 12, 16, 12)
             hint = "Review team names and scores. Edit if needed."
