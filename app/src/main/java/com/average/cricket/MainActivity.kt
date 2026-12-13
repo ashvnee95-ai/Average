@@ -319,7 +319,15 @@ class MainActivity : AppCompatActivity() {
                 val x = o.getJSONObject(k)
                 return Innings(x.getString("team"), x.getInt("runs"), x.getInt("wickets"))
             }
-            matches.add(MatchRecord(read("first"), read("second")))
+            val first = read("first")
+            val second = read("second")
+            if (ScoreParser.isValidTeam(first.team) && ScoreParser.isValidTeam(second.team)) {
+                val normalized = MatchRecord(
+                    first.copy(team = ScoreParser.canonical(first.team)),
+                    second.copy(team = ScoreParser.canonical(second.team))
+                )
+                if (matches.none { sameMatch(it, normalized) }) matches.add(normalized)
+            }
         }
     }
 }
