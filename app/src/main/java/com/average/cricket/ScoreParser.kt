@@ -54,28 +54,33 @@ object ScoreParser {
         }
 
         val pairedMatches = mutableListOf<MatchRecord>()
-        // Combined score lines may contain a team name on one side and a nearby label on the other.
         for (i in lines.indices) {
             val scores = scoreToken.findAll(lines[i]).toList()
             if (scores.size < 2) continue
             val prefix = cleanTeam(lines[i].substring(0, scores[0].range.first))
             val suffix = cleanTeam(lines[i].substring(scores[1].range.last + 1))
-            val candidates = mutableListOf<String>()
-            if (isPlausibleTeam(prefix)) candidates.add(prefix)
-            if (isPlausibleTeam(suffix)) candidates.add(suffix)
-            for (distance in 1..5) {
-                for (j in listOf(i - distance, i + distance)) {
-                    if (j !in lines.indices || lines[j].any { it.isDigit() }) continue
-                    val candidate = cleanTeam(lines[j])
-                    if (isPlausibleTeam(candidate) && candidates.none { key(it) == key(candidate) }) candidates.add(candidate)
+            val firstTeam = prefix.takeIf { isPlausibleTeam(it) }
+            val secondTeam = suffix.takeIf { isPlausibleTeam(it) }
+            val nearbyBefore = (i - 1 downTo 0).mapNotNull { j ->
+                if (lines[j].any { it.isDigit() }) null else cleanTeam(lines[j]).takeIf { isPlausibleTeam(it) }
+            }.distinctBy { key(it) }
+            val nearbyAfter = (i + 1 until lines.size).mapNotNull { j ->
+                if (lines[j].any { it.isDigit() }) null else cleanTeam(lines[j]).takeIf { isPlausibleTeam(it) }
+            }.distinctBy { key(it) }
+            val orderedCandidates = mutableListOf<String>()
+            if (firstTeam != null) orderedCandidates.add(firstTeam)
+            if (secondTeam != null && orderedCandidates.none { key(it) == key(secondTeam) }) orderedCandidates.add(secondTeam)
+            if (orderedCandidates.size < 2) {
+                val beforeInDisplayOrder = nearbyBefore.asReversed()
+                for (candidate in beforeInDisplayOrder + nearbyAfter) {
+                    if (orderedCandidates.none { key(it) == key(candidate) }) orderedCandidates.add(candidate)
+                    if (orderedCandidates.size == 2) break
                 }
-                if (candidates.size >= 2) break
             }
-            if (candidates.size >= 2) {
-                if (prefix.isEmpty() && suffix.isEmpty()) candidates.reverse()
+            if (orderedCandidates.size >= 2) {
                 pairedMatches.add(MatchRecord(
-                    Innings(canonical(candidates[0]), scores[0].groupValues[1].toInt(), scores[0].groupValues[2].toInt()),
-                    Innings(canonical(candidates[1]), scores[1].groupValues[1].toInt(), scores[1].groupValues[2].toInt())
+                    Innings(canonical(orderedCandidates[0]), scores[0].groupValues[1].toInt(), scores[0].groupValues[2].toInt()),
+                    Innings(canonical(orderedCandidates[1]), scores[1].groupValues[1].toInt(), scores[1].groupValues[2].toInt())
                 ))
             }
         }
@@ -153,7 +158,9 @@ object ScoreParser {
         val blocked = setOf(
             "total", "extras", "innings", "score", "overs", "result", "target",
             "cricket", "cyber league", "league", "match", "match summary",
-            "results", "results for 24 hours", "summary", "date", "won", "lost", "draw"
+            "results", "results for 24 hours", "summary", "date", "won", "lost", "draw",
+            "odds", "stake", "status", "additional information", "bet details",
+            "single", "popular", "favorites", "history", "menu", "paid out"
         )
         val normalizedKey = key(normalized)
         if (normalizedKey in blocked) return false
