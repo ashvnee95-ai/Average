@@ -160,7 +160,7 @@ class MainActivity : AppCompatActivity() {
         }.toTypedArray()
         android.app.AlertDialog.Builder(this)
             .setTitle("मैच हिस्ट्री — ${matches.size} मैच")
-            .setItems(labels) { _, which -> confirmDelete(which) }
+            .setItems(labels) { _, which -> showMatchDetails(which) }
             .setPositiveButton("बंद करें", null)
             .setNeutralButton("सभी हटाएँ") { _, _ ->
                 android.app.AlertDialog.Builder(this)
@@ -174,16 +174,29 @@ class MainActivity : AppCompatActivity() {
             }.show()
     }
 
-    private fun confirmDelete(index: Int) {
+    private fun showMatchDetails(index: Int) {
         if (index !in matches.indices) return
         val m = matches[index]
         android.app.AlertDialog.Builder(this)
-            .setTitle("यह मैच हटाएँ?")
-            .setMessage("${m.first.team} vs ${m.second.team}")
-            .setNegativeButton("रद्द", null)
-            .setPositiveButton("हटाएँ") { _, _ ->
-                matches.removeAt(index); saveMatches(); refreshTeams()
-                Toast.makeText(this, "मैच हटा दिया गया।", Toast.LENGTH_SHORT).show()
+            .setTitle("मैच का विवरण")
+            .setMessage(
+                "${m.first.team}: ${m.first.runs}/${m.first.wickets}\n" +
+                "${m.second.team}: ${m.second.runs}/${m.second.wickets}"
+            )
+            .setNegativeButton("बंद करें", null)
+            .setPositiveButton("मैच हटाएँ") { _, _ ->
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("यह मैच हटाएँ?")
+                    .setMessage("यह रिकॉर्ड फोन से हट जाएगा।")
+                    .setNegativeButton("रद्द", null)
+                    .setPositiveButton("हटाएँ") { _, _ ->
+                        if (index in matches.indices) {
+                            matches.removeAt(index)
+                            saveMatches()
+                            refreshTeams()
+                            Toast.makeText(this, "मैच हटा दिया गया।", Toast.LENGTH_SHORT).show()
+                        }
+                    }.show()
             }.show()
     }
 
