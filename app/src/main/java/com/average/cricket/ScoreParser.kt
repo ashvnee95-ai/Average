@@ -16,14 +16,32 @@ object ScoreParser {
         """(?i)\b(1st|2nd|first|second|innings?|scorecard|batting|bowling|fall of wickets|extras|total|result|overs?|run rate|target)\b.*$"""
     )
 
+    private val officialTeams = listOf(
+        "Afghanistan", "Australia", "Bangladesh", "England", "India", "Ireland",
+        "New Zealand", "Pakistan", "South Africa", "Sri Lanka", "West Indies",
+        "Zimbabwe", "Nepal", "Netherlands", "Scotland", "United Arab Emirates",
+        "United States", "USA", "Oman", "Namibia", "Canada", "Kenya", "Uganda",
+        "Hong Kong", "Papua New Guinea"
+    )
+
     fun canonical(name: String): String {
-        val cleaned = name.replace(Regex("""\s*\([^)]*\)?$"""), "")
+        val cleaned = name
+            .replace(Regex("""^\s*[^A-Za-z]+"""), "")
+            .replace(Regex("""\s*\([^)]*\)?$"""), "")
             .replace(Regex("""\.{2,}$"""), "")
             .trim().replace(Regex("""\s+"""), " ")
-        return when (cleaned.lowercase(Locale.ROOT)) {
-            "zimb abwe" -> "Zimbabwe"
-            "talend gad", "thailand" -> "Thailand"
-            else -> cleaned
+        val compact = cleaned.lowercase(Locale.ROOT).replace(Regex("""[^a-z]"""), "")
+        return when (compact) {
+            "zimbabwe", "zimbabwecyber", "zimbabwe" -> "Zimbabwe"
+            "thailand", "talendgad" -> "Thailand"
+            "westindies" -> "West Indies"
+            "newzealand" -> "New Zealand"
+            "southafrica" -> "South Africa"
+            "unitedarabemirates", "uae" -> "United Arab Emirates"
+            "unitedstates", "usa" -> "USA"
+            else -> officialTeams.firstOrNull {
+                it.lowercase(Locale.ROOT).replace(Regex("""[^a-z]"""), "") == compact
+            } ?: cleaned
         }
     }
 
@@ -156,20 +174,7 @@ object ScoreParser {
 
     private fun isPlausibleTeam(team: String): Boolean {
         val normalized = canonical(team)
-        if (normalized.length !in 2..35) return false
-        val letters = normalized.count { it.isLetter() }
-        if (letters < 2) return false
-        val blocked = setOf(
-            "total", "extras", "innings", "score", "overs", "result", "target",
-            "cricket", "cyber league", "league", "match", "match summary",
-            "results", "results for 24 hours", "summary", "date", "won", "lost", "draw",
-            "odds", "stake", "status", "additional information", "bet details",
-            "single", "popular", "favorites", "history", "menu", "paid out"
-        )
-        val normalizedKey = key(normalized)
-        if (normalizedKey in blocked) return false
-        if (normalizedKey.startsWith("cricket ") || normalizedKey.startsWith("results ") ||
-            normalizedKey.startsWith("match ") || normalizedKey.startsWith("t20 ")) return false
-        return true
-    }
-}
+        // The game uses international teams; reject OCR fragments and betting/app UI labels.
+        return officialTeams.any { key(it) == key(normalized) } ||
+            key(normalized) == "usa"
+    }}
