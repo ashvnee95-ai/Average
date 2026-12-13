@@ -218,8 +218,8 @@ class ScoreParserTest {
         assertEquals("Ireland", ScoreParser.canonical(" ) Ireland"))
         assertEquals("Ireland", ScoreParser.canonical("Ireland (cyber)"))
         assertEquals("Zimbabwe", ScoreParser.canonical("Zimb abwe (c..."))
-        assertTrue(ScoreParser.parse("Afgha 146/5\\nBet slip 101/9").isEmpty())
-        assertTrue(ScoreParser.parse("O Ireland 146/5\\nKB S 101/9").isEmpty())
+        assertTrue(ScoreParser.parse("Afgha 146/5\nBet slip 101/9").isEmpty())
+        assertTrue(ScoreParser.parse("O Ireland 146/5\nKB S 101/9").isEmpty())
     }
 
     @Test
