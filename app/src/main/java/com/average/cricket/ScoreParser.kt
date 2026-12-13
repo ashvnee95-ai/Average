@@ -68,14 +68,18 @@ object ScoreParser {
                 if (lines[j].any { it.isDigit() }) null else cleanTeam(lines[j]).takeIf { isPlausibleTeam(it) }
             }.distinctBy { key(it) }
             val orderedCandidates = mutableListOf<String>()
-            if (firstTeam != null) orderedCandidates.add(firstTeam)
-            if (secondTeam != null && orderedCandidates.none { key(it) == key(secondTeam) }) orderedCandidates.add(secondTeam)
-            if (orderedCandidates.size < 2) {
-                val beforeInDisplayOrder = nearbyBefore.asReversed()
-                for (candidate in beforeInDisplayOrder + nearbyAfter) {
-                    if (orderedCandidates.none { key(it) == key(candidate) }) orderedCandidates.add(candidate)
-                    if (orderedCandidates.size == 2) break
-                }
+            if (firstTeam != null) {
+                orderedCandidates.add(firstTeam)
+                val other = secondTeam ?: nearbyAfter.firstOrNull { key(it) != key(firstTeam) }
+                if (other != null) orderedCandidates.add(other)
+            } else if (secondTeam != null) {
+                val other = nearbyBefore.firstOrNull { key(it) != key(secondTeam) }
+                if (other != null) orderedCandidates.add(other)
+                orderedCandidates.add(secondTeam)
+            } else {
+                val closestBefore = nearbyBefore.take(2).asReversed()
+                val source = if (closestBefore.size == 2) closestBefore else nearbyAfter.take(2)
+                orderedCandidates.addAll(source)
             }
             if (orderedCandidates.size >= 2) {
                 pairedMatches.add(MatchRecord(
