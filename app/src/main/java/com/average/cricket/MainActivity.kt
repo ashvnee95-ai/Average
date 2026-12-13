@@ -122,7 +122,7 @@ class MainActivity : AppCompatActivity() {
         val oldTwo = teamTwo.selectedItem?.toString()
         val teams = matches.flatMap { listOf(it.first.team, it.second.team) }
             .distinctBy { ScoreParser.key(it) }.sorted()
-        val values = if (teams.isEmpty()) listOf("पहले Add Match Screenshots") else teams
+        val values = if (teams.isEmpty()) listOf("Add screenshots first") else teams
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, values)
             .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         teamOne.adapter = adapter; teamTwo.adapter = adapter
@@ -135,13 +135,13 @@ class MainActivity : AppCompatActivity() {
     private fun calculate() {
         val a = teamOne.selectedItem?.toString() ?: return
         val b = teamTwo.selectedItem?.toString() ?: return
-        if (matches.isEmpty() || ScoreParser.key(a) == ScoreParser.key(b) || a == "पहले Add Match Screenshots") {
+        if (matches.isEmpty() || ScoreParser.key(a) == ScoreParser.key(b) || a == "Add screenshots first") {
             report.text = "Select two different teams and add match screenshots."; return
         }
         val head = matches.filter {
             setOf(ScoreParser.key(it.first.team), ScoreParser.key(it.second.team)) == setOf(ScoreParser.key(a), ScoreParser.key(b))
         }
-        if (head.isEmpty()) { report.text = "$a और $b head-to-head matches are not available."; return }
+        if (head.isEmpty()) { report.text = "Head-to-head matches between $a and $b are not available."; return }
         fun average(team: String, field: (Innings) -> Int): Double {
             val scores = head.mapNotNull { m ->
                 listOf(m.first, m.second).firstOrNull { ScoreParser.key(it.team) == ScoreParser.key(team) }?.let(field)
@@ -184,9 +184,9 @@ class MainActivity : AppCompatActivity() {
                 "${m.second.team}: ${m.second.runs}/${m.second.wickets}"
             )
             .setNegativeButton("Close", null)
-            .setPositiveButton("मैच Delete") { _, _ ->
+            .setPositiveButton("Delete Match") { _, _ ->
                 android.app.AlertDialog.Builder(this)
-                    .setTitle("यह मैच Delete?")
+                    .setTitle("Delete This Match?")
                     .setMessage("This match record will be removed from this phone.")
                     .setNegativeButton("Cancel", null)
                     .setPositiveButton("Delete") { _, _ ->
