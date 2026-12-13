@@ -28,15 +28,15 @@ class MainActivity : AppCompatActivity() {
             try {
                 recognizer.process(InputImage.fromFilePath(this, uri))
                     .addOnSuccessListener { results[index] = it.text }
-                    .addOnFailureListener { results[index] = "OCR त्रुटि: " + (it.localizedMessage ?: "अज्ञात") }
+                    .addOnFailureListener { results[index] = "OCR error: " + (it.localizedMessage ?: "Unknown error") }
                     .addOnCompleteListener {
                         remaining--
                         if (remaining == 0) runOnUiThread {
-                            review(results.filterNotNull().joinToString("\n\n--- अगला स्क्रीनशॉट ---\n\n"))
+                            review(results.filterNotNull().joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
                         }
                     }
             } catch (e: Exception) {
-                results[index] = "तस्वीर नहीं पढ़ सके: " + (e.localizedMessage ?: "")
+                results[index] = "Could not read image: " + (e.localizedMessage ?: "")
                 remaining--
                 if (remaining == 0) review(results.filterNotNull().joinToString("\n\n"))
             }
@@ -56,21 +56,21 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER; setPadding(0, 8, 0, 20)
         })
         root.addView(Button(this).apply {
-            text = "स्क्रीनशॉट जोड़ें"
+            text = "Add Match Screenshots"
             setOnClickListener { picker.launch("image/*") }
         })
-        root.addView(TextView(this).apply { text = "पहली टीम"; textSize = 16f; setPadding(0, 16, 0, 4) })
+        root.addView(TextView(this).apply { text = "Team 1"; textSize = 16f; setPadding(0, 16, 0, 4) })
         teamOne = Spinner(this); root.addView(teamOne)
         root.addView(TextView(this).apply {
             text = "VS"; textSize = 22f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 8)
         })
-        root.addView(TextView(this).apply { text = "दूसरी टीम"; textSize = 16f })
+        root.addView(TextView(this).apply { text = "Team 2"; textSize = 16f })
         teamTwo = Spinner(this); root.addView(teamTwo)
         root.addView(Button(this).apply {
-            text = "औसत दिखाएँ"; setOnClickListener { calculate() }
+            text = "Calculate Averages"; setOnClickListener { calculate() }
         })
         root.addView(Button(this).apply {
-            text = "मैच हिस्ट्री / रिकॉर्ड प्रबंधित करें"
+            text = "Match History / Manage Records"
             setOnClickListener { showHistory() }
         })
         report = TextView(this).apply {
@@ -84,26 +84,26 @@ class MainActivity : AppCompatActivity() {
     private fun review(ocr: String) {
         val input = EditText(this).apply {
             setText(ocr); minLines = 10; gravity = Gravity.TOP
-            hint = "टीम और स्कोर जाँचें। जरूरत हो तो सुधारें।"
+            hint = "Review team names and scores. Edit if needed."
         }
         android.app.AlertDialog.Builder(this)
-            .setTitle("स्कोर जाँचें")
-            .setMessage("हर स्क्रीनशॉट का टेक्स्ट अलग रखा गया है। OCR में गलती हो सकती है। जरूरत हो तो टीम और स्कोर को अलग-अलग लाइन में रखें या इस तरह लिखें: India | 182/5")
+            .setTitle("Review Scorecard Text")
+            .setMessage("OCR text from each screenshot is separated below. Please review and correct any mistakes. You can use one score per line, for example: India | 182/5")
             .setView(input)
-            .setPositiveButton("रिकॉर्ड सेव करें") { _, _ ->
+            .setPositiveButton("Save Records") { _, _ ->
                 val parsed = ScoreParser.parse(input.text.toString())
                 if (parsed.isEmpty()) {
-                    Toast.makeText(this, "टीम और स्कोर पहचान नहीं हुए। उदाहरण: India 182/5, Australia 176/8 या India | 182/5", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Could not identify exactly two teams and their scores. Example: India 182/5, Australia 176/8 or India | 182/5", Toast.LENGTH_LONG).show()
                 } else {
                     var added = 0
                     parsed.forEach { p ->
                         if (matches.none { sameMatch(it, p) }) { matches.add(p); added++ }
                     }
                     saveMatches(); refreshTeams()
-                    Toast.makeText(this, "नए मैच जोड़े: $added | पहले से मौजूद: ${parsed.size - added}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Added matches: $added | Duplicates skipped: ${parsed.size - added}", Toast.LENGTH_LONG).show()
                 }
             }
-            .setNegativeButton("रद्द करें", null)
+            .setNegativeButton("Cancel", null)
             .show()
     }
 
@@ -122,7 +122,7 @@ class MainActivity : AppCompatActivity() {
         val oldTwo = teamTwo.selectedItem?.toString()
         val teams = matches.flatMap { listOf(it.first.team, it.second.team) }
             .distinctBy { ScoreParser.key(it) }.sorted()
-        val values = if (teams.isEmpty()) listOf("पहले स्क्रीनशॉट जोड़ें") else teams
+        val values = if (teams.isEmpty()) listOf("पहले Add Match Screenshots") else teams
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, values)
             .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         teamOne.adapter = adapter; teamTwo.adapter = adapter
@@ -135,41 +135,41 @@ class MainActivity : AppCompatActivity() {
     private fun calculate() {
         val a = teamOne.selectedItem?.toString() ?: return
         val b = teamTwo.selectedItem?.toString() ?: return
-        if (matches.isEmpty() || ScoreParser.key(a) == ScoreParser.key(b) || a == "पहले स्क्रीनशॉट जोड़ें") {
-            report.text = "दो अलग टीमें चुनें और मैच जोड़ें।"; return
+        if (matches.isEmpty() || ScoreParser.key(a) == ScoreParser.key(b) || a == "पहले Add Match Screenshots") {
+            report.text = "Select two different teams and add match screenshots."; return
         }
         val head = matches.filter {
             setOf(ScoreParser.key(it.first.team), ScoreParser.key(it.second.team)) == setOf(ScoreParser.key(a), ScoreParser.key(b))
         }
-        if (head.isEmpty()) { report.text = "$a और $b के आपसी मैच उपलब्ध नहीं हैं।"; return }
+        if (head.isEmpty()) { report.text = "$a और $b head-to-head matches are not available."; return }
         fun average(team: String, field: (Innings) -> Int): Double {
             val scores = head.mapNotNull { m ->
                 listOf(m.first, m.second).firstOrNull { ScoreParser.key(it.team) == ScoreParser.key(team) }?.let(field)
             }
             return if (scores.isEmpty()) 0.0 else scores.average()
         }
-        report.text = "$a vs $b\nआपसी मैच: ${head.size}\n\n$a\nऔसत रन: ${"%.2f".format(Locale.ROOT, average(a) { it.runs })}\nऔसत विकेट: ${"%.2f".format(Locale.ROOT, average(a) { it.wickets })}\n\n$b\nऔसत रन: ${"%.2f".format(Locale.ROOT, average(b) { it.runs })}\nऔसत विकेट: ${"%.2f".format(Locale.ROOT, average(b) { it.wickets })}"
+        report.text = "$a vs $b\nHead-to-head matches: ${head.size}\n\n$a\nAverage Runs: ${"%.2f".format(Locale.ROOT, average(a) { it.runs })}\nAverage Wickets: ${"%.2f".format(Locale.ROOT, average(a) { it.wickets })}\n\n$b\nAverage Runs: ${"%.2f".format(Locale.ROOT, average(b) { it.runs })}\nAverage Wickets: ${"%.2f".format(Locale.ROOT, average(b) { it.wickets })}"
     }
 
     private fun showHistory() {
         if (matches.isEmpty()) {
-            Toast.makeText(this, "अभी कोई मैच सेव नहीं है।", Toast.LENGTH_SHORT).show(); return
+            Toast.makeText(this, "No matches have been saved yet.", Toast.LENGTH_SHORT).show(); return
         }
         val labels = matches.mapIndexed { i, m ->
             "${i + 1}. ${m.first.team} ${m.first.runs}/${m.first.wickets}  vs  ${m.second.team} ${m.second.runs}/${m.second.wickets}"
         }.toTypedArray()
         android.app.AlertDialog.Builder(this)
-            .setTitle("मैच हिस्ट्री — ${matches.size} मैच")
+            .setTitle("Match History — ${matches.size} matches")
             .setItems(labels) { _, which -> showMatchDetails(which) }
-            .setPositiveButton("बंद करें", null)
-            .setNeutralButton("सभी हटाएँ") { _, _ ->
+            .setPositiveButton("Close", null)
+            .setNeutralButton("Delete All") { _, _ ->
                 android.app.AlertDialog.Builder(this)
-                    .setTitle("सभी मैच हटाएँ?")
-                    .setMessage("यह आपके फोन में सेव सभी मैच रिकॉर्ड हटा देगा।")
-                    .setNegativeButton("रद्द", null)
-                    .setPositiveButton("हटाएँ") { _, _ ->
+                    .setTitle("Delete All Matches?")
+                    .setMessage("This will permanently delete all saved match records from this phone.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete") { _, _ ->
                         matches.clear(); saveMatches(); refreshTeams()
-                        Toast.makeText(this, "सभी रिकॉर्ड हटा दिए गए।", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "All records deleted.", Toast.LENGTH_SHORT).show()
                     }.show()
             }.show()
     }
@@ -178,23 +178,23 @@ class MainActivity : AppCompatActivity() {
         if (index !in matches.indices) return
         val m = matches[index]
         android.app.AlertDialog.Builder(this)
-            .setTitle("मैच का विवरण")
+            .setTitle("Match Details")
             .setMessage(
                 "${m.first.team}: ${m.first.runs}/${m.first.wickets}\n" +
                 "${m.second.team}: ${m.second.runs}/${m.second.wickets}"
             )
-            .setNegativeButton("बंद करें", null)
-            .setPositiveButton("मैच हटाएँ") { _, _ ->
+            .setNegativeButton("Close", null)
+            .setPositiveButton("मैच Delete") { _, _ ->
                 android.app.AlertDialog.Builder(this)
-                    .setTitle("यह मैच हटाएँ?")
-                    .setMessage("यह रिकॉर्ड फोन से हट जाएगा।")
-                    .setNegativeButton("रद्द", null)
-                    .setPositiveButton("हटाएँ") { _, _ ->
+                    .setTitle("यह मैच Delete?")
+                    .setMessage("This match record will be removed from this phone.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete") { _, _ ->
                         if (index in matches.indices) {
                             matches.removeAt(index)
                             saveMatches()
                             refreshTeams()
-                            Toast.makeText(this, "मैच हटा दिया गया।", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, "Match deleted.", Toast.LENGTH_SHORT).show()
                         }
                     }.show()
             }.show()
