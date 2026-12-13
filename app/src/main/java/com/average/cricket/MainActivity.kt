@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity() {
         oldOne?.let { v -> values.indexOfFirst { ScoreParser.key(it) == ScoreParser.key(v) }.takeIf { it >= 0 }?.let { teamOne.setSelection(it) } }
         oldTwo?.let { v -> values.indexOfFirst { ScoreParser.key(it) == ScoreParser.key(v) }.takeIf { it >= 0 }?.let { teamTwo.setSelection(it) } }
         if (values.size > 1 && teamTwo.selectedItemPosition == teamOne.selectedItemPosition) teamTwo.setSelection(1)
-        report.text = "Saved matches: ${matches.size}\\nSelect two teams to view their head-to-head averages."
+        report.text = "Saved matches: ${matches.size}\nSelect two teams to view their head-to-head averages."
     }
 
     private fun calculate() {
