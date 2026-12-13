@@ -17,7 +17,9 @@ object ScoreParser {
     )
 
     fun canonical(name: String): String =
-        name.replace(Regex("""\s*\([^)]*\)"""), "")
+        name.replace(Regex("""\s*\([^)]*\)?$"""), "")
+            .replace(Regex("""(?i)\bZimb\s+abwe\b"""), "Zimbabwe")
+            .replace(Regex("""\.{2,}$"""), "")
             .trim().replace(Regex("""\s+"""), " ")
 
     fun key(name: String): String = canonical(name).lowercase(Locale.ROOT)
