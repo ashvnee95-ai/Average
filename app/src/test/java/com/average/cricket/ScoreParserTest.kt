@@ -193,4 +193,90 @@ class ScoreParserTest {
         assertEquals(8, result[0].second.wickets)
     }
 
+    @Test
+    fun parsesLiveCricket24ScoreboardScreenshot() {
+        val ocr = """
+            Cricket. Cricket 24. Cyber League. T20 N°14
+            LIVE 2nd innings
+            Afghanistan (cyber) 146/5
+            West Indies (cyber) 101/9(15.0 ov)
+            2nd innings
+            All markets Popular Total
+        """.trimIndent()
+        val result = ScoreParser.parse(ocr)
+        assertEquals(1, result.size)
+        assertEquals("Afghanistan", result[0].first.team)
+        assertEquals(146, result[0].first.runs)
+        assertEquals(5, result[0].first.wickets)
+        assertEquals("West Indies", result[0].second.team)
+        assertEquals(101, result[0].second.runs)
+        assertEquals(9, result[0].second.wickets)
+    }
+
+    @Test
+    fun parsesCricket24ResultsListWithManyInlineTeamScores() {
+        val ocr = """
+            Cricket 24. Cyber League, T20 N°11
+            Germany (cyber) 132/8
+            Afghanistan (cyber) 134/7
+            18.10.2026 (03:35 pm)
+            132/8 - 1134/7
+            T20 N°11
+            Cricket 24. Cyber League, T20 N°10
+            England (cyber) 154/8
+            Pakistan (cyber) 175/4
+            18.10.2026 (02:35 pm)
+            154/8 - 175/4
+            T20 N°10
+            Cricket 24. Cyber League, T20 N°9
+            Thailand (cyber) 133/4
+            West Indies (cyber) 137/4
+            18.10.2026 (01:35 pm)
+            133/4 - 137/4
+            T20 N°9
+            Cricket 24. Cyber League, T20 N°8
+            Zimbabwe (cyber) 123/8
+            Afghanistan (cyber) 159/7
+            18.10.2026 (12:35 pm)
+            123/8 - 159/7
+            T20 N°8
+        """.trimIndent()
+        val result = ScoreParser.parse(ocr)
+        assertEquals(4, result.size)
+        assertEquals("Germany", result[0].first.team)
+        assertEquals(132, result[0].first.runs)
+        assertEquals("Afghanistan", result[0].second.team)
+        assertEquals(134, result[0].second.runs)
+        assertEquals("England", result[1].first.team)
+        assertEquals("Pakistan", result[1].second.team)
+        assertEquals("Thailand", result[2].first.team)
+        assertEquals("West Indies", result[2].second.team)
+        assertEquals("Zimbabwe", result[3].first.team)
+        assertEquals("Afghanistan", result[3].second.team)
+    }
+
+    @Test
+    fun parsesBetDetailsScreenshotWithCombinedScoreAndTruncatedNames() {
+        val ocr = """
+            Bet details
+            15.09.2026 (09:08 pm)
+            Single N° 87315100845
+            Odds Stake Status
+            Cricket. Cricket 24. Cyber League
+            15.09.2026 (07:35 pm)
+            Thailand (cyber) 149/8 - 139/5
+            Zimbabwe (c...
+            149/8 - 139/5
+            Team 2 Total Wickets Lost Over (5.5)
+            Additional information
+            T20 N°15
+        """.trimIndent()
+        val result = ScoreParser.parse(ocr)
+        assertEquals(1, result.size)
+        assertEquals("Thailand", result[0].first.team)
+        assertEquals(149, result[0].first.runs)
+        assertEquals("Zimbabwe", result[0].second.team)
+        assertEquals(139, result[0].second.runs)
+    }
+
 }
