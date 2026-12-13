@@ -16,11 +16,16 @@ object ScoreParser {
         """(?i)\b(1st|2nd|first|second|innings?|scorecard|batting|bowling|fall of wickets|extras|total|result|overs?|run rate|target)\b.*$"""
     )
 
-    fun canonical(name: String): String =
-        name.replace(Regex("""\s*\([^)]*\)?$"""), "")
-            .replace(Regex("""(?i)\bZimb\s+abwe\b"""), "Zimbabwe")
-            .replace(Regex("""\.{2,}$"""), "")
-            .trim().replace(Regex("""\s+"""), " ")
+    fun canonical(name: String): String {
+        val cleaned = name.replace(Regex("""\\s*\\([^)]*\\)?$"""), "")
+            .replace(Regex("""\\.{2,}$"""), "")
+            .trim().replace(Regex("""\\s+"""), " ")
+        return when (cleaned.lowercase(Locale.ROOT)) {
+            "zimb abwe" -> "Zimbabwe"
+            "talend gad", "thailand" -> "Thailand"
+            else -> cleaned
+        }
+    }
 
     fun key(name: String): String = canonical(name).lowercase(Locale.ROOT)
 
@@ -32,29 +37,45 @@ object ScoreParser {
     private fun parseBlock(block: String): List<MatchRecord> {
         val lines = block.lines().map { it.trim().replace(Regex("""\s+"""), " ") }
             .filter { it.isNotBlank() }
-        val pairedMatches = mutableListOf<MatchRecord>()
+        // Parse team+score rows first. This covers live-score screens and result lists with many cards.
+        val scoreRows = mutableListOf<Innings>()
+        val rowPattern = Regex("""^(.+?)\\s+(\\d{1,3})\\s*[/\\-–]\\s*(\\d{1,2})(?:\\s*\\(.*)?$""")
+        for (line in lines) {
+            val row = rowPattern.matchEntire(line) ?: continue
+            val rawTeam = cleanTeam(row.groupValues[1])
+            if (!isPlausibleTeam(rawTeam)) continue
+            val runs = row.groupValues[2].toIntOrNull() ?: continue
+            val wickets = row.groupValues[3].toIntOrNull() ?: continue
+            if (runs in 0..999 && wickets in 0..10) scoreRows.add(Innings(canonical(rawTeam), runs, wickets))
+        }
+        if (scoreRows.size >= 2) {
+            val rowMatches = scoreRows.chunked(2).filter { it.size == 2 }.map { MatchRecord(it[0], it[1]) }
+            if (rowMatches.isNotEmpty()) return rowMatches.distinctBy { matchKey(it) }
+        }
 
-        // One Cricket 24 results screenshot can contain MANY matches.
-        // Each combined score line (154/7-175/3) belongs to the two team labels above it.
+        val pairedMatches = mutableListOf<MatchRecord>()
+        // Combined score lines may contain a team name on one side and a nearby label on the other.
         for (i in lines.indices) {
             val scores = scoreToken.findAll(lines[i]).toList()
-            if (scores.size < 2 || scores[0].range.first != 0) continue
-            val labels = mutableListOf<String>()
-            for (j in (i - 1 downTo maxOf(0, i - 5))) {
-                val raw = lines[j]
-                if (raw.any { it.isDigit() }) continue
-                val candidate = cleanTeam(raw)
-                if (isPlausibleTeam(candidate)) labels.add(candidate)
-                if (labels.size == 2) break
-            }
-            if (labels.size == 2) {
-                val ordered = labels.reversed()
-                val first = Innings(canonical(ordered[0]), scores[0].groupValues[1].toInt(), scores[0].groupValues[2].toInt())
-                val second = Innings(canonical(ordered[1]), scores[1].groupValues[1].toInt(), scores[1].groupValues[2].toInt())
-                if (first.runs in 0..999 && second.runs in 0..999 &&
-                    first.wickets in 0..10 && second.wickets in 0..10) {
-                    pairedMatches.add(MatchRecord(first, second))
+            if (scores.size < 2) continue
+            val prefix = cleanTeam(lines[i].substring(0, scores[0].range.first))
+            val suffix = cleanTeam(lines[i].substring(scores[1].range.last + 1))
+            val candidates = mutableListOf<String>()
+            if (isPlausibleTeam(prefix)) candidates.add(prefix)
+            if (isPlausibleTeam(suffix)) candidates.add(suffix)
+            for (distance in 1..5) {
+                for (j in listOf(i - distance, i + distance)) {
+                    if (j !in lines.indices || lines[j].any { it.isDigit() }) continue
+                    val candidate = cleanTeam(lines[j])
+                    if (isPlausibleTeam(candidate) && candidates.none { key(it) == key(candidate) }) candidates.add(candidate)
                 }
+                if (candidates.size >= 2) break
+            }
+            if (candidates.size >= 2) {
+                pairedMatches.add(MatchRecord(
+                    Innings(canonical(candidates[0]), scores[0].groupValues[1].toInt(), scores[0].groupValues[2].toInt()),
+                    Innings(canonical(candidates[1]), scores[1].groupValues[1].toInt(), scores[1].groupValues[2].toInt())
+                ))
             }
         }
         if (pairedMatches.isNotEmpty()) return pairedMatches.distinctBy { matchKey(it) }
