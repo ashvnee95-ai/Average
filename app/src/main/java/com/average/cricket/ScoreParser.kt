@@ -35,7 +35,7 @@ object ScoreParser {
     }
 
     private fun parseBlock(block: String): List<MatchRecord> {
-            .trim().replace(Regex("""\s+"""), " ")
+        val lines = block.lines().map { it.trim().replace(Regex("""\s+"""), " ") }
             .filter { it.isNotBlank() }
         // Parse team+score rows first. This covers live-score screens and result lists with many cards.
         val scoreRows = mutableListOf<Innings>()
@@ -88,7 +88,7 @@ object ScoreParser {
     }
 
     private fun parseSingleBlock(block: String): MatchRecord? {
-            .trim().replace(Regex("""\s+"""), " ")
+        val lines = block.lines().map { it.trim().replace(Regex("""\s+"""), " ") }
             .filter { it.isNotBlank() }
         val found = linkedMapOf<String, Innings>()
         for (line in lines) {
