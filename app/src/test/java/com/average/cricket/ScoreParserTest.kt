@@ -107,6 +107,16 @@ class ScoreParserTest {
     }
 
     @Test
+    fun ignoresCricket24MetadataWhenFindingTeamLabels() {
+        val result = ScoreParser.parse(
+            "England (cyber)\\nPakistan (cyber)\\nCyber League\\n154/7 - 175/3"
+        )
+        assertEquals(1, result.size)
+        assertEquals("England", result[0].first.team)
+        assertEquals("Pakistan", result[0].second.team)
+    }
+
+    @Test
     fun parsesSeveralMatchesFromOneCricket24Screenshot() {
         val ocr = """
             11:58
