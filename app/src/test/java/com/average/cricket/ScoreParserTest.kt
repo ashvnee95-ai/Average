@@ -105,4 +105,53 @@ class ScoreParserTest {
         assertEquals("Ireland", result[2].second.team)
         assertEquals(99, result[2].second.runs)
     }
+
+    @Test
+    fun parsesSeveralMatchesFromOneCricket24Screenshot() {
+        val ocr = """
+            11:58
+            Cricket 24. Cyber League, T20 N°10
+            12.12.2026 (02:35 pm)
+            England (cyber)
+            Pakistan (cyber)
+            154/7-175/3
+            T20 N°10
+            Cricket 24. Cyber League
+            Cricket 24. Cyber League, T20 N9
+            12.12.2026 (01:35 pm)
+            Germany (cyber)
+            Zimbabwe (cyber)
+            164/5 -131/9
+            T20 N°9
+            Cricket 24. Cyber League, T20 N°8
+            Results for 24 hours
+            12.12.2026 (12:35 pm)
+            West Indies (cyber)
+            Ireland (cyber)
+            146/8 - 99/9
+            T20 N°8
+            Cricket 24. Cyber League, T20 N°7
+            12.12.2026 (11:35 am)
+            England (cyber)
+            Pakistan (cyber)
+            153/6 - 155/4
+            T20 N°7
+        """.trimIndent()
+        val result = ScoreParser.parse(ocr)
+        assertEquals(4, result.size)
+        assertEquals("England", result[0].first.team)
+        assertEquals(154, result[0].first.runs)
+        assertEquals("Pakistan", result[0].second.team)
+        assertEquals(175, result[0].second.runs)
+        assertEquals("Germany", result[1].first.team)
+        assertEquals(164, result[1].first.runs)
+        assertEquals("Zimbabwe", result[1].second.team)
+        assertEquals(131, result[1].second.runs)
+        assertEquals("West Indies", result[2].first.team)
+        assertEquals(146, result[2].first.runs)
+        assertEquals("Ireland", result[2].second.team)
+        assertEquals(99, result[2].second.runs)
+        assertEquals(153, result[3].first.runs)
+        assertEquals(155, result[3].second.runs)
+    }
 }
