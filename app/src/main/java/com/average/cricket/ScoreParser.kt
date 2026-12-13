@@ -24,52 +24,62 @@ object ScoreParser {
 
     fun parse(text: String): List<MatchRecord> {
         val blocks = text.split(Regex("""(?i)---\s*NEXT SCREENSHOT\s*---"""))
-        return blocks.mapNotNull(::parseBlock)
+        return blocks.flatMap(::parseBlock)
     }
 
-    private fun parseBlock(block: String): MatchRecord? {
+    private fun parseBlock(block: String): List<MatchRecord> {
         val lines = block.lines().map { it.trim().replace(Regex("""\s+"""), " ") }
             .filter { it.isNotBlank() }
-        val found = linkedMapOf<String, Innings>()
+        val pairedMatches = mutableListOf<MatchRecord>()
 
-        // Cricket 24 often puts both scores on one line: 154/7-175/3.
-        // Pair them with the two team labels immediately above, in display order.
+        // One Cricket 24 results screenshot can contain MANY matches.
+        // Each combined score line (154/7-175/3) belongs to the two team labels above it.
         for (i in lines.indices) {
             val scores = scoreToken.findAll(lines[i]).toList()
-            if (scores.size >= 2 && scores[0].range.first == 0) {
-                val labels = mutableListOf<String>()
-                for (j in (i - 1 downTo maxOf(0, i - 5))) {
-                    val raw = lines[j]
-                    if (raw.any { it.isDigit() }) continue
-                    val candidate = cleanTeam(raw)
-                    if (isPlausibleTeam(candidate)) labels.add(candidate)
-                    if (labels.size == 2) break
-                }
-                if (labels.size == 2) {
-                    val ordered = labels.reversed()
-                    add(found, ordered[0], scores[0].groupValues[1], scores[0].groupValues[2])
-                    add(found, ordered[1], scores[1].groupValues[1], scores[1].groupValues[2])
+            if (scores.size < 2 || scores[0].range.first != 0) continue
+            val labels = mutableListOf<String>()
+            for (j in (i - 1 downTo maxOf(0, i - 5))) {
+                val raw = lines[j]
+                if (raw.any { it.isDigit() }) continue
+                val candidate = cleanTeam(raw)
+                if (isPlausibleTeam(candidate)) labels.add(candidate)
+                if (labels.size == 2) break
+            }
+            if (labels.size == 2) {
+                val ordered = labels.reversed()
+                val first = Innings(canonical(ordered[0]), scores[0].groupValues[1].toInt(), scores[0].groupValues[2].toInt())
+                val second = Innings(canonical(ordered[1]), scores[1].groupValues[1].toInt(), scores[1].groupValues[2].toInt())
+                if (first.runs in 0..999 && second.runs in 0..999 &&
+                    first.wickets in 0..10 && second.wickets in 0..10) {
+                    pairedMatches.add(MatchRecord(first, second))
                 }
             }
         }
+        if (pairedMatches.isNotEmpty()) return pairedMatches.distinctBy { matchKey(it) }
+        return listOfNotNull(parseSingleBlock(block))
+    }
 
+    private fun matchKey(m: MatchRecord): String {
+        val entries = listOf(m.first, m.second).sortedBy { key(it.team) }
+        return entries.joinToString("|") { key(it.team) + ":" + it.runs + "/" + it.wickets }
+    }
+
+    private fun parseSingleBlock(block: String): MatchRecord? {
+        val lines = block.lines().map { it.trim().replace(Regex("""\s+"""), " ") }
+            .filter { it.isNotBlank() }
+        val found = linkedMapOf<String, Innings>()
         for (line in lines) {
             val match = inlineScore.matchEntire(line) ?: continue
             add(found, match.groupValues[1], match.groupValues[2], match.groupValues[3])
         }
-
         for (line in lines) {
             val score = scoreToken.find(line) ?: continue
             val prefix = line.substring(0, score.range.first).trim()
             if (prefix.isNotEmpty()) add(found, prefix, score.groupValues[1], score.groupValues[2])
         }
-
         for (i in lines.indices) {
             val score = scoreToken.find(lines[i]) ?: continue
             if (score.range.first != 0) continue
-            // A paired score line was already assigned above.
-            if (scoreToken.findAll(lines[i]).count() >= 2) continue
-            var attached = false
             for (distance in 1..3) {
                 val j = i - distance
                 if (j >= 0) {
@@ -78,27 +88,11 @@ object ScoreParser {
                     val candidate = cleanTeam(raw)
                     if (isPlausibleTeam(candidate)) {
                         add(found, candidate, score.groupValues[1], score.groupValues[2])
-                        attached = true
                         break
                     }
                 }
             }
-            if (!attached) {
-                for (distance in 1..3) {
-                    val j = i + distance
-                    if (j < lines.size) {
-                        val raw = lines[j]
-                        if (raw.any { it.isDigit() }) continue
-                        val candidate = cleanTeam(raw)
-                        if (isPlausibleTeam(candidate)) {
-                            add(found, candidate, score.groupValues[1], score.groupValues[2])
-                            break
-                        }
-                    }
-                }
-            }
         }
-
         if (found.size != 2) return null
         val values = found.values.toList()
         return MatchRecord(values[0], values[1])
