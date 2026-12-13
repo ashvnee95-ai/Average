@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(TextView(this).apply {
             text = "Average"; textSize = 28f; setTextColor(0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER_VERTICAL; setPadding(20, 18, 20, 18)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
             setBackgroundColor(0xFF092B63.toInt())
         })
         root.addView(Button(this).apply {
