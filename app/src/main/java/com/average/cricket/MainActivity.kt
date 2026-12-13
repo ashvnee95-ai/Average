@@ -121,33 +121,46 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun review(ocr: String) {
-        val extracted = ScoreParser.parse(ocr)
-        val reviewText = if (extracted.isNotEmpty()) {
-            extracted.joinToString("\n\n--- NEXT SCREENSHOT ---\n\n") { match ->
-                "${match.first.team} | ${match.first.runs}/${match.first.wickets}\n${match.second.team} | ${match.second.runs}/${match.second.wickets}"
+        val screenshotBlocks = ocr.split(Regex("""(?i)\\n\\s*--- NEXT SCREENSHOT ---\\s*\\n"""))
+        val parsedPerScreenshot = screenshotBlocks.map { ScoreParser.parse(it) }
+        val unreadableCount = parsedPerScreenshot.count { it.isEmpty() }
+        // Keep every selected screenshot in the review: successfully parsed blocks become clean score rows;
+        // blocks that OCR could not parse retain their original text so they are never silently discarded.
+        val reviewText = screenshotBlocks.mapIndexed { index, raw ->
+            val parsed = parsedPerScreenshot[index]
+            if (parsed.isNotEmpty()) {
+                parsed.joinToString("\n") { match ->
+                    "${match.first.team} | ${match.first.runs}/${match.first.wickets}\n${match.second.team} | ${match.second.runs}/${match.second.wickets}"
+                }
+            } else {
+                "UNREADABLE SCREENSHOT ${index + 1} — correct team names and scores below:\n$raw"
             }
-        } else ocr
+        }.joinToString("\n\n--- NEXT SCREENSHOT ---\n\n")
         val input = EditText(this).apply {
             setText(reviewText); minLines = 10; gravity = Gravity.TOP
             textSize = 16f
             setPadding(16, 12, 16, 12)
-            hint = "Review team names and scores. Edit if needed."
+            hint = "Review team names and scores. Edit any unreadable screenshot before saving."
         }
+        val message = "Selected screenshots: ${screenshotBlocks.size}. Automatically read: ${screenshotBlocks.size - unreadableCount}. Need correction: $unreadableCount. Unreadable screenshots are kept below; they are not discarded."
         android.app.AlertDialog.Builder(this)
             .setTitle("Review Scorecard Text")
-            .setMessage("Check the team names and scores. Correct any OCR mistakes before saving. Paired scores such as 154/7-175/3 are supported.")
+            .setMessage(message)
             .setView(input)
             .setPositiveButton("Save Records") { _, _ ->
                 val parsed = ScoreParser.parse(input.text.toString())
                 if (parsed.isEmpty()) {
-                    Toast.makeText(this, "Could not identify exactly two teams and their scores. Example: India 182/5, Australia 176/8 or India | 182/5", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "No complete match was found. Correct the unreadable screenshot text and save again.", Toast.LENGTH_LONG).show()
                 } else {
                     var added = 0
                     parsed.forEach { p ->
                         if (matches.none { sameMatch(it, p) }) { matches.add(p); added++ }
                     }
-                    saveMatches(); refreshTeams()
-                    Toast.makeText(this, "Added matches: $added | Duplicates skipped: ${parsed.size - added}", Toast.LENGTH_LONG).show()
+                    saveMatches()
+                    refreshTeams()
+                    val skipped = (screenshotBlocks.size - parsed.size).coerceAtLeast(0)
+                    val summary = "Added matches: $added | Duplicates skipped: ${parsed.size - added} | Screenshots needing correction: $unreadableCount"
+                    Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
                 }
             }
             .setNegativeButton("Cancel", null)
