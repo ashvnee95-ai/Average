@@ -266,7 +266,8 @@ class ScoreParserTest {
             15.09.2026 (07:35 pm)
             Thailand (cyber) 149/8 - 139/5
             Zimbabwe (c...
-            149/8 - 139/5
+            149/8 -
+            139/5
             Team 2 Total Wickets Lost Over (5.5)
             Additional information
             T20 N°15
