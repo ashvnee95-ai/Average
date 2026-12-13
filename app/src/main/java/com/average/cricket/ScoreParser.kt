@@ -17,7 +17,7 @@ object ScoreParser {
     )
 
     private val officialTeams = listOf(
-        "Afghanistan", "Australia", "Bangladesh", "England", "India", "Ireland",
+        "Afghanistan", "Australia", "Bangladesh", "England", "Germany", "India", "Ireland", "Thailand",
         "New Zealand", "Pakistan", "South Africa", "Sri Lanka", "West Indies",
         "Zimbabwe", "Nepal", "Netherlands", "Scotland", "United Arab Emirates",
         "United States", "USA", "Oman", "Namibia", "Canada", "Kenya", "Uganda",
