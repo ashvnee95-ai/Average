@@ -121,10 +121,19 @@ object ScoreParser {
     }
 
     private fun isPlausibleTeam(team: String): Boolean {
-        if (team.length !in 2..35) return false
-        val letters = team.count { it.isLetter() }
+        val normalized = canonical(team)
+        if (normalized.length !in 2..35) return false
+        val letters = normalized.count { it.isLetter() }
         if (letters < 2) return false
-        val blocked = setOf("total", "extras", "innings", "score", "overs", "result", "target")
-        return key(team) !in blocked
+        val blocked = setOf(
+            "total", "extras", "innings", "score", "overs", "result", "target",
+            "cricket", "cyber league", "league", "match", "match summary",
+            "results", "results for 24 hours", "summary", "date", "won", "lost", "draw"
+        )
+        val normalizedKey = key(normalized)
+        if (normalizedKey in blocked) return false
+        if (normalizedKey.startsWith("cricket ") || normalizedKey.startsWith("results ") ||
+            normalizedKey.startsWith("match ") || normalizedKey.startsWith("t20 ")) return false
+        return true
     }
 }
