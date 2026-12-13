@@ -48,28 +48,29 @@ class MainActivity : AppCompatActivity() {
         loadMatches()
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 28, 24, 24)
-            setBackgroundColor(0xFF071A36.toInt())
+            setPadding(20, 20, 20, 24)
+            setBackgroundColor(0xFFF1F6FF.toInt())
         }
         root.addView(TextView(this).apply {
-            text = "AVERAGE"; textSize = 30f; setTextColor(0xFFFFFFFF.toInt())
-            gravity = Gravity.CENTER; setPadding(0, 8, 0, 20)
+            text = "Average"; textSize = 28f; setTextColor(0xFFFFFFFF.toInt())
+            gravity = Gravity.CENTER_VERTICAL; setPadding(20, 18, 20, 18)
+            setBackgroundColor(0xFF092B63.toInt())
         })
         root.addView(Button(this).apply {
             text = "Add Match Screenshots"
-            setTextColor(0xFF071A36.toInt())
-            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFFFFC928.toInt())
+            setTextColor(0xFFFFFFFF.toInt())
+            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF123C78.toInt())
             setOnClickListener { picker.launch("image/*") }
         })
-        root.addView(TextView(this).apply { text = "Team 1"; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()); setPadding(0, 16, 0, 4) })
+        root.addView(TextView(this).apply { text = "Team 1"; textSize = 16f; setTextColor(0xFF102B55.toInt()); setPadding(0, 16, 0, 4) })
         teamOne = Spinner(this); root.addView(teamOne)
         root.addView(TextView(this).apply {
-            text = "VS"; textSize = 22f; setTextColor(0xFFFFC928.toInt()); gravity = Gravity.CENTER; setPadding(0, 8, 0, 8)
+            text = "VS"; textSize = 22f; setTextColor(0xFF174A91.toInt()); gravity = Gravity.CENTER; setPadding(0, 8, 0, 8)
         })
-        root.addView(TextView(this).apply { text = "Team 2"; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()) })
+        root.addView(TextView(this).apply { text = "Team 2"; textSize = 16f; setTextColor(0xFF102B55.toInt()) })
         teamTwo = Spinner(this); root.addView(teamTwo)
         root.addView(Button(this).apply {
-            text = "Calculate Averages"; setTextColor(0xFFFFFFFF.toInt()); backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF174A91.toInt()); setOnClickListener { calculate() }
+            text = "Calculate Averages"; setTextColor(0xFFFFFFFF.toInt()); backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF219653.toInt()); setOnClickListener { calculate() }
         })
         root.addView(Button(this).apply {
             text = "Match History / Manage Records"
@@ -78,7 +79,7 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { showHistory() }
         })
         report = TextView(this).apply {
-            textSize = 17f; setTextColor(0xFFFFFFFF.toInt()); setPadding(4, 20, 4, 8)
+            textSize = 17f; setTextColor(0xFF102B55.toInt()); setPadding(12, 20, 12, 8)
         }
         root.addView(report)
         setContentView(ScrollView(this).apply { addView(root) })
