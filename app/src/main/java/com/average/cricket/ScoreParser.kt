@@ -32,35 +32,50 @@ object ScoreParser {
             .filter { it.isNotBlank() }
         val found = linkedMapOf<String, Innings>()
 
-        // Explicit editable form: Team | 185/6 (or Team: 185/6).
+        // Cricket 24 often puts both scores on one line: 154/7-175/3.
+        // Pair them with the two team labels immediately above, in display order.
+        for (i in lines.indices) {
+            val scores = scoreToken.findAll(lines[i]).toList()
+            if (scores.size >= 2 && scores[0].range.first == 0) {
+                val labels = mutableListOf<String>()
+                for (j in (i - 1 downTo maxOf(0, i - 5))) {
+                    val raw = lines[j]
+                    if (raw.any { it.isDigit() }) continue
+                    val candidate = cleanTeam(raw)
+                    if (isPlausibleTeam(candidate)) labels.add(candidate)
+                    if (labels.size == 2) break
+                }
+                if (labels.size == 2) {
+                    val ordered = labels.reversed()
+                    add(found, ordered[0], scores[0].groupValues[1], scores[0].groupValues[2])
+                    add(found, ordered[1], scores[1].groupValues[1], scores[1].groupValues[2])
+                }
+            }
+        }
+
         for (line in lines) {
             val match = inlineScore.matchEntire(line) ?: continue
             add(found, match.groupValues[1], match.groupValues[2], match.groupValues[3])
         }
 
-        // Common OCR form: team name and score on the same line, possibly with
-        // an innings/overs suffix after the score.
         for (line in lines) {
             val score = scoreToken.find(line) ?: continue
             val prefix = line.substring(0, score.range.first).trim()
             if (prefix.isNotEmpty()) add(found, prefix, score.groupValues[1], score.groupValues[2])
         }
 
-        // Score and team name may be on adjacent lines. Search nearby in both
-        // directions, ignoring generic scorecard headings.
         for (i in lines.indices) {
             val score = scoreToken.find(lines[i]) ?: continue
-            if (score.range.first != 0) {
-                // Inline scores were handled above.
-                continue
-            }
+            if (score.range.first != 0) continue
+            // A paired score line was already assigned above.
+            if (scoreToken.findAll(lines[i]).count() >= 2) continue
             var attached = false
-            // Prefer the closest preceding team label, skipping headings such as
-            // "1st Innings"; then fall forward if the score appears first.
             for (distance in 1..3) {
                 val j = i - distance
                 if (j >= 0) {
-                    val candidate = cleanTeam(lines[j])
+                    val raw = lines[j]
+                    if (raw.any { it.isDigit() }) continue
+                    val candidate = cleanTeam(raw)
                     if (isPlausibleTeam(candidate)) {
                         add(found, candidate, score.groupValues[1], score.groupValues[2])
                         attached = true
@@ -72,7 +87,9 @@ object ScoreParser {
                 for (distance in 1..3) {
                     val j = i + distance
                     if (j < lines.size) {
-                        val candidate = cleanTeam(lines[j])
+                        val raw = lines[j]
+                        if (raw.any { it.isDigit() }) continue
+                        val candidate = cleanTeam(raw)
                         if (isPlausibleTeam(candidate)) {
                             add(found, candidate, score.groupValues[1], score.groupValues[2])
                             break
@@ -82,8 +99,6 @@ object ScoreParser {
             }
         }
 
-        // Do not silently pick arbitrary entries if OCR found more than two
-        // distinct teams. The user can edit the OCR text to the clear format.
         if (found.size != 2) return null
         val values = found.values.toList()
         return MatchRecord(values[0], values[1])
