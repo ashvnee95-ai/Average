@@ -12,9 +12,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-data class Innings(val team: String, val runs: Int, val wickets: Int)
-data class MatchRecord(val first: Innings, val second: Innings)
-
 class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("average_store", MODE_PRIVATE) }
     private val matches = mutableListOf<MatchRecord>()
