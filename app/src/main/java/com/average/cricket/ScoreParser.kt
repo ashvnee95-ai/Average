@@ -50,7 +50,7 @@ object ScoreParser {
         // directions, ignoring generic scorecard headings.
         for (i in lines.indices) {
             val score = scoreToken.find(lines[i]) ?: continue
-            if (score.range.first != 0 || score.range.last != lines[i].lastIndex) {
+            if (score.range.first != 0) {
                 // Inline scores were handled above.
                 continue
             }
