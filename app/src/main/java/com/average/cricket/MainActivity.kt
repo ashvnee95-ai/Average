@@ -81,12 +81,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(0xFF102B55.toInt())
             setPadding(16, 10, 16, 10)
         }
-        grid.setOnItemClickListener { _, _, position, _ ->
-            val uri = imageUris[position]
-            if (!selected.add(uri)) selected.remove(uri)
-            count.text = "Selected: ${selected.size}"
-            (grid.adapter as GalleryAdapter).notifyDataSetChanged()
-        }
+        val choose = Button(this).apply { text = "Process Selected Screenshots"; isEnabled = false }
         val selectAll = Button(this).apply { text = "Select All" }
         selectAll.setOnClickListener {
             if (selected.size == imageUris.size) {
@@ -100,7 +95,6 @@ class MainActivity : AppCompatActivity() {
             choose.isEnabled = selected.isNotEmpty()
             (grid.adapter as GalleryAdapter).notifyDataSetChanged()
         }
-        val choose = Button(this).apply { text = "Process Selected Screenshots"; isEnabled = false }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(count)
