@@ -1,9 +1,19 @@
 package com.average.cricket
 
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
+import android.content.pm.PackageManager
+import android.provider.MediaStore
+import android.net.Uri
+import android.graphics.Bitmap
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import android.content.ContentUris
+import android.provider.MediaStore.Images
 import androidx.appcompat.app.AppCompatActivity
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -20,8 +30,151 @@ class MainActivity : AppCompatActivity() {
     private lateinit var report: TextView
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-    private val picker = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isNullOrEmpty()) return@registerForActivityResult
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (hasGalleryPermission()) showGallery() else Toast.makeText(this, "Gallery access is required to choose screenshots.", Toast.LENGTH_LONG).show()
+    }
+
+    private fun requiredGalleryPermissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= 34 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
+    private fun hasGalleryPermission(): Boolean = when {
+        Build.VERSION.SDK_INT >= 34 -> ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) == PackageManager.PERMISSION_GRANTED
+        Build.VERSION.SDK_INT >= 33 -> ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
+        else -> ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun openGallery() {
+        if (hasGalleryPermission()) showGallery() else permissionRequest.launch(requiredGalleryPermissions())
+    }
+
+    private fun showGallery() {
+        val imageUris = mutableListOf<Uri>()
+        val projection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED)
+        contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection, null, null,
+            "${MediaStore.Images.Media.DATE_ADDED} DESC")?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+            while (cursor.moveToNext()) {
+                imageUris.add(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cursor.getLong(idColumn)))
+            }
+        }
+        if (imageUris.isEmpty()) {
+            Toast.makeText(this, "No images found in the accessible gallery.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val selected = linkedSetOf<Uri>()
+        val grid = GridView(this).apply {
+            numColumns = 3
+            verticalSpacing = 8
+            horizontalSpacing = 8
+            stretchMode = GridView.STRETCH_COLUMN_WIDTH
+            setPadding(12, 12, 12, 12)
+            adapter = GalleryAdapter(imageUris, selected)
+            setOnItemClickListener { _, _, position, _ ->
+                val uri = imageUris[position]
+                if (!selected.add(uri)) selected.remove(uri)
+                (adapter as GalleryAdapter).notifyDataSetChanged()
+            }
+        }
+        val count = TextView(this).apply {
+            text = "Selected: 0"
+            textSize = 16f
+            setTextColor(0xFF102B55.toInt())
+            setPadding(16, 10, 16, 10)
+        }
+        grid.setOnItemClickListener { _, _, position, _ ->
+            val uri = imageUris[position]
+            if (!selected.add(uri)) selected.remove(uri)
+            count.text = "Selected: ${selected.size}"
+            (grid.adapter as GalleryAdapter).notifyDataSetChanged()
+        }
+        val selectAll = Button(this).apply { text = "Select All" }
+        selectAll.setOnClickListener {
+            if (selected.size == imageUris.size) {
+                selected.clear()
+                selectAll.text = "Select All"
+            } else {
+                selected.addAll(imageUris)
+                selectAll.text = "Deselect All"
+            }
+            count.text = "Selected: ${selected.size}"
+            (grid.adapter as GalleryAdapter).notifyDataSetChanged()
+        }
+        val choose = Button(this).apply { text = "Process Selected Screenshots"; isEnabled = false }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(count)
+            addView(selectAll)
+            addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(choose)
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Choose Match Screenshots")
+            .setView(container)
+            .setNegativeButton("Cancel", null)
+            .create()
+        choose.setOnClickListener {
+            if (selected.isEmpty()) {
+                Toast.makeText(this, "Select at least one screenshot.", Toast.LENGTH_SHORT).show()
+            } else {
+                val chosen = selected.toList()
+                dialog.dismiss()
+                processScreenshots(chosen)
+            }
+        }
+        grid.setOnItemClickListener { _, _, position, _ ->
+            val uri = imageUris[position]
+            if (!selected.add(uri)) selected.remove(uri)
+            count.text = "Selected: ${selected.size}"
+            choose.isEnabled = selected.isNotEmpty()
+            selectAll.text = if (selected.size == imageUris.size) "Deselect All" else "Select All"
+            (grid.adapter as GalleryAdapter).notifyDataSetChanged()
+        }
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.96).toInt(), (resources.displayMetrics.heightPixels * 0.88).toInt())
+    }
+
+    private inner class GalleryAdapter(
+        private val items: List<Uri>,
+        private val selected: Set<Uri>
+    ) : android.widget.BaseAdapter() {
+        override fun getCount() = items.size
+        override fun getItem(position: Int) = items[position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+            val frame = (convertView as? FrameLayout) ?: FrameLayout(this@MainActivity).apply {
+                layoutParams = AbsListView.LayoutParams(120, 120)
+            }
+            frame.removeAllViews()
+            val image = ImageView(this@MainActivity).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                layoutParams = FrameLayout.LayoutParams(-1, 220)
+                try {
+                    val bitmap: Bitmap = if (Build.VERSION.SDK_INT >= 29) contentResolver.loadThumbnail(items[position], android.util.Size(240, 240), null)
+                    else MediaStore.Images.Thumbnails.getThumbnail(contentResolver, ContentUris.parseId(items[position]), MediaStore.Images.Thumbnails.MINI_KIND, null)
+                    setImageBitmap(bitmap)
+                } catch (_: Exception) {
+                    setImageResource(android.R.drawable.ic_menu_gallery)
+                }
+            }
+            val check = CheckBox(this@MainActivity).apply {
+                isClickable = false
+                isChecked = items[position] in selected
+                buttonTintList = android.content.res.ColorStateList.valueOf(0xFF219653.toInt())
+                layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END)
+                setBackgroundColor(0xCCFFFFFF.toInt())
+            }
+            frame.addView(image)
+            frame.addView(check)
+            return frame
+        }
+    }
+
+    private fun processScreenshots(uris: List<Uri>) {
         val results = arrayOfNulls<String>(uris.size)
         var remaining = uris.size
         uris.forEachIndexed { index, uri ->
@@ -38,7 +191,7 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 results[index] = "Could not read image: " + (e.localizedMessage ?: "")
                 remaining--
-                if (remaining == 0) review(results.filterNotNull().joinToString("\n\n"))
+                if (remaining == 0) review(results.filterNotNull().joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
             }
         }
     }
@@ -61,7 +214,7 @@ class MainActivity : AppCompatActivity() {
             text = "Add Match Screenshots"
             setTextColor(0xFFFFFFFF.toInt())
             backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF123C78.toInt())
-            setOnClickListener { picker.launch("image/*") }
+            setOnClickListener { openGallery() }
         })
         root.addView(TextView(this).apply { text = "Team 1"; textSize = 16f; setTextColor(0xFF102B55.toInt()); setPadding(0, 16, 0, 4) })
         teamOne = Spinner(this); root.addView(teamOne)
