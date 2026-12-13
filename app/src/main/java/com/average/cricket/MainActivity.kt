@@ -140,41 +140,72 @@ class MainActivity : AppCompatActivity() {
         val unreadableBlocks = screenshotBlocks.mapIndexedNotNull { index, raw ->
             if (parsedPerScreenshot[index].isEmpty()) "UNREADABLE SCREENSHOT ${index + 1}:\n$raw" else null
         }
-        val input = EditText(this).apply {
-            setText(unreadableBlocks.joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
-            minLines = 5
-            gravity = Gravity.TOP
-            textSize = 15f
-            setPadding(16, 12, 16, 12)
-            hint = "Only screenshots needing correction appear here. Enter team names and scores."
-        }
-        val message = "Selected screenshots: ${screenshotBlocks.size}. Automatically read: ${screenshotBlocks.size - unreadableBlocks.size}. Need correction: ${unreadableBlocks.size}.\n\nAutomatically read matches are kept separately and will not be lost while correcting unreadable screenshots."
-        val builder = android.app.AlertDialog.Builder(this)
-            .setTitle("Review Scorecard Text")
-            .setMessage(message)
-            .setPositiveButton("Save Records") { _, _ ->
-                // Keep auto-parsed records intact; only parse the correction text.
-                val corrected = ScoreParser.parse(input.text.toString())
-                val allParsed = autoParsed + corrected
-                if (allParsed.isEmpty()) {
-                    Toast.makeText(this, "No complete match could be read. Correct the unreadable screenshot text and save again.", Toast.LENGTH_LONG).show()
-                } else {
-                    var added = 0
-                    var duplicates = 0
-                    allParsed.forEach { parsedMatch ->
-                        if (matches.none { sameMatch(it, parsedMatch) }) {
-                            matches.add(parsedMatch)
-                            added++
-                        } else duplicates++
-                    }
-                    saveMatches()
-                    refreshTeams()
-                    Toast.makeText(this, "Saved: $added | Already saved: $duplicates | Screenshots needing correction: ${unreadableBlocks.size}", Toast.LENGTH_LONG).show()
-                }
+
+        fun saveRecords(records: List<MatchRecord>, corrected: Boolean) {
+            if (records.isEmpty()) {
+                Toast.makeText(this, "No complete match could be read. Open Review Unreadable to correct the text.", Toast.LENGTH_LONG).show()
+                return
             }
-            .setNegativeButton("Cancel", null)
-        if (unreadableBlocks.isNotEmpty()) builder.setView(input)
-        builder.show()
+            var added = 0
+            var duplicates = 0
+            records.forEach { parsedMatch ->
+                if (matches.none { sameMatch(it, parsedMatch) }) {
+                    matches.add(parsedMatch)
+                    added++
+                } else duplicates++
+            }
+            saveMatches()
+            refreshTeams()
+            Toast.makeText(
+                this,
+                "Saved: $added | Already saved: $duplicates" +
+                    if (corrected) " | Corrections included" else "",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+
+        val summary = "Selected screenshots: ${screenshotBlocks.size}\n" +
+            "Automatically read: ${screenshotBlocks.size - unreadableBlocks.size}\n" +
+            "Matches found: ${autoParsed.size}\n" +
+            "Need correction: ${unreadableBlocks.size}\n\n" +
+            "Tap Save All to store every match that was read successfully. Unreadable screenshots can be reviewed separately."
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Screenshot Reading Complete")
+            .setMessage(summary)
+            .setPositiveButton("Save All Read Matches") { _, _ -> saveRecords(autoParsed, false) }
+            .setNegativeButton("Close", null)
+
+        if (unreadableBlocks.isNotEmpty()) {
+            dialog.setNeutralButton("Review Unreadable") { _, _ ->
+                val input = EditText(this).apply {
+                    setText(unreadableBlocks.joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
+                    minLines = 6
+                    maxLines = 12
+                    gravity = Gravity.TOP
+                    textSize = 14f
+                    setPadding(16, 12, 16, 12)
+                    hint = "Correct team names and scores for screenshots that could not be read."
+                }
+                val scroll = ScrollView(this).apply {
+                    addView(input)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        (resources.displayMetrics.heightPixels * 0.55f).toInt()
+                    )
+                }
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Review Unreadable Screenshots")
+                    .setView(scroll)
+                    .setMessage("Only unreadable screenshots are shown here. Successfully read matches are already preserved.")
+                    .setPositiveButton("Save Corrections") { _, _ ->
+                        val corrected = ScoreParser.parse(input.text.toString())
+                        saveRecords(autoParsed + corrected, true)
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }
+        dialog.show()
     }
 
     private fun sameMatch(a: MatchRecord, b: MatchRecord): Boolean {
