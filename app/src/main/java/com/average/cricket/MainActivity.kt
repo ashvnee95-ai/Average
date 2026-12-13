@@ -45,35 +45,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun processScreenshots(uris: List<Uri>) {
         val progress = android.app.ProgressDialog(this).apply {
-            setMessage("Reading selected screenshots...")
+            setMessage("Reading screenshot 1 of ${uris.size}...")
             setCancelable(false)
             setProgressStyle(android.app.ProgressDialog.STYLE_SPINNER)
             show()
         }
-        val results = arrayOfNulls<String>(uris.size)
-        var remaining = uris.size
-        fun finishIfReady() {
-            remaining--
-            if (remaining == 0) runOnUiThread {
+        val results = MutableList(uris.size) { "" }
+        var index = 0
+        // Read sequentially to avoid memory pressure from 50 simultaneous OCR jobs.
+        fun readNext() {
+            if (index >= uris.size) {
                 if (!isFinishing && !isDestroyed) {
                     progress.dismiss()
-                    review(results.filterNotNull().joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
-                } else {
-                    progress.dismiss()
-                }
+                    review(results.joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
+                } else progress.dismiss()
+                return
             }
-        }
-        uris.forEachIndexed { index, uri ->
+            val current = index
+            progress.setMessage("Reading screenshot ${current + 1} of ${uris.size}...")
             try {
-                recognizer.process(InputImage.fromFilePath(this, uri))
-                    .addOnSuccessListener { results[index] = it.text }
-                    .addOnFailureListener { results[index] = "OCR error: " + (it.localizedMessage ?: "Unknown error") }
-                    .addOnCompleteListener { finishIfReady() }
-            } catch (e: Exception) {
-                results[index] = "Could not read image: " + (e.localizedMessage ?: "")
-                finishIfReady()
+                recognizer.process(InputImage.fromFilePath(this, uris[current]))
+                    .addOnSuccessListener { results[current] = it.text }
+                    .addOnFailureListener { error ->
+                        results[current] = "OCR_ERROR_SCREENSHOT_${current + 1}: ${error.localizedMessage ?: "Could not recognize text"}"
+                    }
+                    .addOnCompleteListener {
+                        index = current + 1
+                        readNext()
+                    }
+            } catch (error: Exception) {
+                results[current] = "OCR_ERROR_SCREENSHOT_${current + 1}: ${error.localizedMessage ?: "Could not open image"}"
+                index = current + 1
+                readNext()
             }
         }
+        readNext()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -123,48 +129,45 @@ class MainActivity : AppCompatActivity() {
     private fun review(ocr: String) {
         val screenshotBlocks = ocr.split("\n\n--- NEXT SCREENSHOT ---\n\n")
         val parsedPerScreenshot = screenshotBlocks.map { ScoreParser.parse(it) }
-        val unreadableCount = parsedPerScreenshot.count { it.isEmpty() }
-        // Keep every selected screenshot in the review: successfully parsed blocks become clean score rows;
-        // blocks that OCR could not parse retain their original text so they are never silently discarded.
-        val reviewText = screenshotBlocks.mapIndexed { index, raw ->
-            val parsed = parsedPerScreenshot[index]
-            if (parsed.isNotEmpty()) {
-                parsed.joinToString("\n") { match ->
-                    "${match.first.team} | ${match.first.runs}/${match.first.wickets}\n${match.second.team} | ${match.second.runs}/${match.second.wickets}"
-                }
-            } else {
-                "UNREADABLE SCREENSHOT ${index + 1} — correct team names and scores below:\n$raw"
-            }
-        }.joinToString("\n\n--- NEXT SCREENSHOT ---\n\n")
-        val input = EditText(this).apply {
-            setText(reviewText); minLines = 10; gravity = Gravity.TOP
-            textSize = 16f
-            setPadding(16, 12, 16, 12)
-            hint = "Review team names and scores. Edit any unreadable screenshot before saving."
+        val autoParsed = parsedPerScreenshot.flatten()
+        val unreadableBlocks = screenshotBlocks.mapIndexedNotNull { index, raw ->
+            if (parsedPerScreenshot[index].isEmpty()) "UNREADABLE SCREENSHOT ${index + 1}:\n$raw" else null
         }
-        val message = "Selected screenshots: ${screenshotBlocks.size}. Automatically read: ${screenshotBlocks.size - unreadableCount}. Need correction: $unreadableCount. Unreadable screenshots are kept below; they are not discarded."
-        android.app.AlertDialog.Builder(this)
+        val input = EditText(this).apply {
+            setText(unreadableBlocks.joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
+            minLines = 5
+            gravity = Gravity.TOP
+            textSize = 15f
+            setPadding(16, 12, 16, 12)
+            hint = "Only screenshots needing correction appear here. Enter team names and scores."
+        }
+        val message = "Selected screenshots: ${screenshotBlocks.size}. Automatically read: ${screenshotBlocks.size - unreadableBlocks.size}. Need correction: ${unreadableBlocks.size}.\n\nAutomatically read matches are kept separately and will not be lost while correcting unreadable screenshots."
+        val builder = android.app.AlertDialog.Builder(this)
             .setTitle("Review Scorecard Text")
             .setMessage(message)
-            .setView(input)
             .setPositiveButton("Save Records") { _, _ ->
-                val parsed = ScoreParser.parse(input.text.toString())
-                if (parsed.isEmpty()) {
-                    Toast.makeText(this, "No complete match was found. Correct the unreadable screenshot text and save again.", Toast.LENGTH_LONG).show()
+                // Keep auto-parsed records intact; only parse the correction text.
+                val corrected = ScoreParser.parse(input.text.toString())
+                val allParsed = autoParsed + corrected
+                if (allParsed.isEmpty()) {
+                    Toast.makeText(this, "No complete match could be read. Correct the unreadable screenshot text and save again.", Toast.LENGTH_LONG).show()
                 } else {
                     var added = 0
-                    parsed.forEach { p ->
-                        if (matches.none { sameMatch(it, p) }) { matches.add(p); added++ }
+                    var duplicates = 0
+                    allParsed.forEach { parsedMatch ->
+                        if (matches.none { sameMatch(it, parsedMatch) }) {
+                            matches.add(parsedMatch)
+                            added++
+                        } else duplicates++
                     }
                     saveMatches()
                     refreshTeams()
-                    val skipped = (screenshotBlocks.size - parsed.size).coerceAtLeast(0)
-                    val summary = "Added matches: $added | Duplicates skipped: ${parsed.size - added} | Screenshots needing correction: $unreadableCount"
-                    Toast.makeText(this, summary, Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Saved: $added | Already saved: $duplicates | Screenshots needing correction: ${unreadableBlocks.size}", Toast.LENGTH_LONG).show()
                 }
             }
             .setNegativeButton("Cancel", null)
-            .show()
+        if (unreadableBlocks.isNotEmpty()) builder.setView(input)
+        builder.show()
     }
 
     private fun sameMatch(a: MatchRecord, b: MatchRecord): Boolean {
