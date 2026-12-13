@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.core.content.ContextCompat
 import android.content.ContentUris
 import android.provider.MediaStore.Images
@@ -39,7 +40,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openGallery() {
-        galleryPicker.launch(ActivityResultContracts.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        galleryPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
     private fun processScreenshots(uris: List<Uri>) {
