@@ -123,11 +123,13 @@ class MainActivity : AppCompatActivity() {
     private fun review(ocr: String) {
         val input = EditText(this).apply {
             setText(ocr); minLines = 10; gravity = Gravity.TOP
+            textSize = 16f
+            setPadding(16, 12, 16, 12)
             hint = "Review team names and scores. Edit if needed."
         }
         android.app.AlertDialog.Builder(this)
             .setTitle("Review Scorecard Text")
-            .setMessage("OCR text from each screenshot is separated below. Please review and correct any mistakes. You can use one score per line, for example: India | 182/5")
+            .setMessage("Check the team names and scores. Correct any OCR mistakes before saving. Paired scores such as 154/7-175/3 are supported.")
             .setView(input)
             .setPositiveButton("Save Records") { _, _ ->
                 val parsed = ScoreParser.parse(input.text.toString())
