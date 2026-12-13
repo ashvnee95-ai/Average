@@ -84,10 +84,6 @@ class MainActivity : AppCompatActivity() {
         refreshTeams()
     }
 
-    private fun canonical(name: String): String =
-        name.replace(Regex("\\s*\\([^)]*\\)"), "").trim().replace(Regex("\\s+"), " ")
-    private fun key(name: String) = canonical(name).lowercase(Locale.ROOT)
-
     private fun review(ocr: String) {
         val input = EditText(this).apply {
             setText(ocr); minLines = 10; gravity = Gravity.TOP
@@ -95,12 +91,12 @@ class MainActivity : AppCompatActivity() {
         }
         android.app.AlertDialog.Builder(this)
             .setTitle("स्कोर जाँचें")
-            .setMessage("हर स्क्रीनशॉट का टेक्स्ट अलग रखा गया है। OCR में गलती हो सकती है; सेव करने से पहले जाँचें।")
+            .setMessage("हर स्क्रीनशॉट का टेक्स्ट अलग रखा गया है। OCR में गलती हो सकती है। जरूरत हो तो टीम और स्कोर को अलग-अलग लाइन में रखें या इस तरह लिखें: India | 182/5")
             .setView(input)
             .setPositiveButton("रिकॉर्ड सेव करें") { _, _ ->
-                val parsed = parseRecords(input.text.toString())
+                val parsed = ScoreParser.parse(input.text.toString())
                 if (parsed.isEmpty()) {
-                    Toast.makeText(this, "टीम और स्कोर पहचान नहीं हुए। उदाहरण: India 182/5", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "टीम और स्कोर पहचान नहीं हुए। उदाहरण: India 182/5, Australia 176/8 या India | 182/5", Toast.LENGTH_LONG).show()
                 } else {
                     var added = 0
                     parsed.forEach { p ->
@@ -115,8 +111,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun sameMatch(a: MatchRecord, b: MatchRecord): Boolean {
-        val aMap = listOf(a.first, a.second).associateBy { key(it.team) }
-        val bMap = listOf(b.first, b.second).associateBy { key(it.team) }
+        val aMap = listOf(a.first, a.second).associateBy { ScoreParser.key(it.team) }
+        val bMap = listOf(b.first, b.second).associateBy { ScoreParser.key(it.team) }
         if (aMap.keys != bMap.keys) return false
         return aMap.all { (team, innings) ->
             val other = bMap[team] ?: return@all false
@@ -124,61 +120,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun parseRecords(text: String): List<MatchRecord> {
-        val output = mutableListOf<MatchRecord>()
-        val blocks = text.split(Regex("(?i)---\\s*अगला स्क्रीनशॉट\\s*---"))
-        val score = Regex("^(.*?)[ :|]+(\\d{1,3})\\s*[/\\-–]\\s*(\\d{1,2})(?:\\s*\\(.*\\))?$")
-        val scoreOnly = Regex("^(\\d{1,3})\\s*[/\\-–]\\s*(\\d{1,2})(?:\\s*\\(.*\\))?$")
-        for (block in blocks) {
-            val found = mutableListOf<Innings>()
-            val lines = block.lines().map { it.trim().replace(Regex("\\s+"), " ") }.filter { it.isNotBlank() }
-            for (i in lines.indices) {
-                val line = lines[i]
-                val inline = score.matchEntire(line)
-                val parsed = if (inline != null) {
-                    val team = cleanTeam(inline.groupValues[1])
-                    makeInnings(team, inline.groupValues[2], inline.groupValues[3])
-                } else {
-                    val only = scoreOnly.matchEntire(line)
-                    if (only != null && i > 0) {
-                        val team = cleanTeam(lines[i - 1])
-                        makeInnings(team, only.groupValues[1], only.groupValues[2])
-                    } else null
-                }
-                if (parsed != null && found.none { key(it.team) == key(parsed.team) }) found.add(parsed)
-            }
-            if (found.size >= 2) {
-                // A scorecard may contain extra rows; keep the first two distinct team innings.
-                val a = found[0]; val b = found[1]
-                if (key(a.team) != key(b.team)) output.add(MatchRecord(a, b))
-            }
-        }
-        return output
-    }
-
-    private fun cleanTeam(raw: String): String {
-        return raw.replace(Regex("(?i)\\b(innings|scorecard|batting|bowling|total|result)\\b.*$"), "")
-            .replace(Regex("[^A-Za-z .’'()_-]"), " ").trim().replace(Regex("\\s+"), " ")
-    }
-
-    private fun makeInnings(team: String, runsText: String, wicketsText: String): Innings? {
-        val runs = runsText.toIntOrNull() ?: return null
-        val wickets = wicketsText.toIntOrNull() ?: return null
-        if (team.length < 2 || runs > 999 || wickets !in 0..10) return null
-        return Innings(canonical(team), runs, wickets)
-    }
-
     private fun refreshTeams() {
         val oldOne = teamOne.selectedItem?.toString()
         val oldTwo = teamTwo.selectedItem?.toString()
         val teams = matches.flatMap { listOf(it.first.team, it.second.team) }
-            .distinctBy { key(it) }.sorted()
+            .distinctBy { ScoreParser.key(it) }.sorted()
         val values = if (teams.isEmpty()) listOf("पहले स्क्रीनशॉट जोड़ें") else teams
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, values)
             .also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         teamOne.adapter = adapter; teamTwo.adapter = adapter
-        oldOne?.let { v -> values.indexOfFirst { key(it) == key(v) }.takeIf { it >= 0 }?.let { teamOne.setSelection(it) } }
-        oldTwo?.let { v -> values.indexOfFirst { key(it) == key(v) }.takeIf { it >= 0 }?.let { teamTwo.setSelection(it) } }
+        oldOne?.let { v -> values.indexOfFirst { ScoreParser.key(it) == ScoreParser.key(v) }.takeIf { it >= 0 }?.let { teamOne.setSelection(it) } }
+        oldTwo?.let { v -> values.indexOfFirst { ScoreParser.key(it) == ScoreParser.key(v) }.takeIf { it >= 0 }?.let { teamTwo.setSelection(it) } }
         if (values.size > 1 && teamTwo.selectedItemPosition == teamOne.selectedItemPosition) teamTwo.setSelection(1)
         report.text = "सहेजे गए मैच: ${matches.size}\nदो टीमें चुनकर केवल उनके आपसी मैचों का औसत देखें।"
     }
@@ -186,16 +138,16 @@ class MainActivity : AppCompatActivity() {
     private fun calculate() {
         val a = teamOne.selectedItem?.toString() ?: return
         val b = teamTwo.selectedItem?.toString() ?: return
-        if (matches.isEmpty() || key(a) == key(b) || a == "पहले स्क्रीनशॉट जोड़ें") {
+        if (matches.isEmpty() || ScoreParser.key(a) == ScoreParser.key(b) || a == "पहले स्क्रीनशॉट जोड़ें") {
             report.text = "दो अलग टीमें चुनें और मैच जोड़ें।"; return
         }
         val head = matches.filter {
-            setOf(key(it.first.team), key(it.second.team)) == setOf(key(a), key(b))
+            setOf(ScoreParser.key(it.first.team), ScoreParser.key(it.second.team)) == setOf(ScoreParser.key(a), ScoreParser.key(b))
         }
         if (head.isEmpty()) { report.text = "$a और $b के आपसी मैच उपलब्ध नहीं हैं।"; return }
         fun average(team: String, field: (Innings) -> Int): Double {
             val scores = head.mapNotNull { m ->
-                listOf(m.first, m.second).firstOrNull { key(it.team) == key(team) }?.let(field)
+                listOf(m.first, m.second).firstOrNull { ScoreParser.key(it.team) == ScoreParser.key(team) }?.let(field)
             }
             return if (scores.isEmpty()) 0.0 else scores.average()
         }
