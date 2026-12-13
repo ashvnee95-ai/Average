@@ -23,7 +23,7 @@ object ScoreParser {
     fun key(name: String): String = canonical(name).lowercase(Locale.ROOT)
 
     fun parse(text: String): List<MatchRecord> {
-        val blocks = text.split(Regex("""(?i)---\s*अगला स्क्रीनशॉट\s*---"""))
+        val blocks = text.split(Regex("""(?i)---\s*NEXT SCREENSHOT\s*---"""))
         return blocks.mapNotNull(::parseBlock)
     }
 
