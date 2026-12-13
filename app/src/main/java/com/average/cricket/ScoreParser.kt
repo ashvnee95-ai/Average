@@ -13,7 +13,7 @@ object ScoreParser {
     private val scoreToken = Regex("""(\d{1,3})\s*[/\-–]\s*(\d{1,2})""")
     private val inlineScore = Regex("""^(.+?)\s*[:|]\s*(\d{1,3})\s*[/\-–]\s*(\d{1,2})(?:\b.*)?$""")
     private val noise = Regex(
-        """(?i)\b(1st|2nd|first|second|innings?|scorecard|batting|bowling|fall of wickets|extras|total|result|overs?|run rate|rr|target)\b.*$"""
+        """(?i)\b(1st|2nd|first|second|innings?|scorecard|batting|bowling|fall of wickets|extras|total|result|overs?|run rate|target)\b.*$"""
     )
 
     fun canonical(name: String): String =
@@ -54,12 +54,30 @@ object ScoreParser {
                 // Inline scores were handled above.
                 continue
             }
-            val nearby = listOf(i - 1, i + 1).filter { it in lines.indices }
-            for (j in nearby) {
-                val candidate = cleanTeam(lines[j])
-                if (isPlausibleTeam(candidate)) {
-                    add(found, candidate, score.groupValues[1], score.groupValues[2])
-                    break
+            var attached = false
+            // Prefer the closest preceding team label, skipping headings such as
+            // "1st Innings"; then fall forward if the score appears first.
+            for (distance in 1..3) {
+                val j = i - distance
+                if (j >= 0) {
+                    val candidate = cleanTeam(lines[j])
+                    if (isPlausibleTeam(candidate)) {
+                        add(found, candidate, score.groupValues[1], score.groupValues[2])
+                        attached = true
+                        break
+                    }
+                }
+            }
+            if (!attached) {
+                for (distance in 1..3) {
+                    val j = i + distance
+                    if (j < lines.size) {
+                        val candidate = cleanTeam(lines[j])
+                        if (isPlausibleTeam(candidate)) {
+                            add(found, candidate, score.groupValues[1], score.groupValues[2])
+                            break
+                        }
+                    }
                 }
             }
         }
