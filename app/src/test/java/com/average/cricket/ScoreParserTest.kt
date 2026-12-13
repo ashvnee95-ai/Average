@@ -46,7 +46,7 @@ class ScoreParserTest {
     @Test
     fun parsesHyphenSeparatedScoresAndNoisyHeadings() {
         val result = ScoreParser.parse(
-            "MATCH SUMMARY\\nIndia 182-5 (20.0 Overs)\\nAustralia 176-8 (20.0 Overs)\\nResult: India won"
+            "MATCH SUMMARY\nIndia 182-5 (20.0 Overs)\nAustralia 176-8 (20.0 Overs)\nResult: India won"
         )
         assertEquals(1, result.size)
         assertEquals("India", result[0].first.team)
@@ -57,7 +57,7 @@ class ScoreParserTest {
     @Test
     fun parsesMultipleScreenshotBlocksIndependently() {
         val result = ScoreParser.parse(
-            "India 182/5\\nAustralia 176/8\\n--- NEXT SCREENSHOT ---\\nEngland 155/6\\nPakistan 150/9"
+            "India 182/5\nAustralia 176/8\n--- NEXT SCREENSHOT ---\nEngland 155/6\nPakistan 150/9"
         )
         assertEquals(2, result.size)
         assertEquals("India", result[0].first.team)
