@@ -17,9 +17,9 @@ object ScoreParser {
     )
 
     fun canonical(name: String): String {
-        val cleaned = name.replace(Regex("""\\s*\\([^)]*\\)?$"""), "")
-            .replace(Regex("""\\.{2,}$"""), "")
-            .trim().replace(Regex("""\\s+"""), " ")
+        val cleaned = name.replace(Regex("""\s*\([^)]*\)?$"""), "")
+            .replace(Regex("""\.{2,}$"""), "")
+            .trim().replace(Regex("""\s+"""), " ")
         return when (cleaned.lowercase(Locale.ROOT)) {
             "zimb abwe" -> "Zimbabwe"
             "talend gad", "thailand" -> "Thailand"
@@ -35,11 +35,11 @@ object ScoreParser {
     }
 
     private fun parseBlock(block: String): List<MatchRecord> {
-        val lines = block.lines().map { it.trim().replace(Regex("""\s+"""), " ") }
+            .trim().replace(Regex("""\s+"""), " ")
             .filter { it.isNotBlank() }
         // Parse team+score rows first. This covers live-score screens and result lists with many cards.
         val scoreRows = mutableListOf<Innings>()
-        val rowPattern = Regex("""^(.+?)\\s+(\\d{1,3})\\s*[/\\-–]\\s*(\\d{1,2})(?:\\s*\\(.*)?$""")
+        val rowPattern = Regex("""^(.+?)\s+(\d{1,3})\s*[/\-–]\s*(\d{1,2})(?:\s*\(.*)?$""")
         for (line in lines) {
             val row = rowPattern.matchEntire(line) ?: continue
             val rawTeam = cleanTeam(row.groupValues[1])
@@ -88,7 +88,7 @@ object ScoreParser {
     }
 
     private fun parseSingleBlock(block: String): MatchRecord? {
-        val lines = block.lines().map { it.trim().replace(Regex("""\s+"""), " ") }
+            .trim().replace(Regex("""\s+"""), " ")
             .filter { it.isNotBlank() }
         val found = linkedMapOf<String, Innings>()
         for (line in lines) {
