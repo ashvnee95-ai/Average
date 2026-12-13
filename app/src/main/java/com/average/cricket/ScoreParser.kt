@@ -61,7 +61,7 @@ object ScoreParser {
         for (line in lines) {
             val row = rowPattern.matchEntire(line) ?: continue
             val rawTeam = cleanTeam(row.groupValues[1])
-            if (!isPlausibleTeam(rawTeam)) continue
+            if (!isValidTeam(rawTeam)) continue
             val runs = row.groupValues[2].toIntOrNull() ?: continue
             val wickets = row.groupValues[3].toIntOrNull() ?: continue
             if (runs in 0..999 && wickets in 0..10) scoreRows.add(Innings(canonical(rawTeam), runs, wickets))
@@ -172,7 +172,7 @@ object ScoreParser {
             .trim('.', ':', '|', '-', '_')
     }
 
-    private fun isPlausibleTeam(team: String): Boolean {
+    fun isValidTeam(team: String): Boolean {
         val normalized = canonical(team)
         // The game uses international teams; reject OCR fragments and betting/app UI labels.
         return officialTeams.any { key(it) == key(normalized) } ||
