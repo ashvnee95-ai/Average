@@ -77,13 +77,13 @@ object ScoreParser {
             if (scores.size < 2) continue
             val prefix = cleanTeam(lines[i].substring(0, scores[0].range.first))
             val suffix = cleanTeam(lines[i].substring(scores[1].range.last + 1))
-            val firstTeam = prefix.takeIf { isPlausibleTeam(it) }
-            val secondTeam = suffix.takeIf { isPlausibleTeam(it) }
+            val firstTeam = prefix.takeIf { isValidTeam(it) }
+            val secondTeam = suffix.takeIf { isValidTeam(it) }
             val nearbyBefore = (i - 1 downTo 0).mapNotNull { j ->
-                if (lines[j].any { it.isDigit() }) null else cleanTeam(lines[j]).takeIf { isPlausibleTeam(it) }
+                if (lines[j].any { it.isDigit() }) null else cleanTeam(lines[j]).takeIf { isValidTeam(it) }
             }.distinctBy { key(it) }
             val nearbyAfter = (i + 1 until lines.size).mapNotNull { j ->
-                if (lines[j].any { it.isDigit() }) null else cleanTeam(lines[j]).takeIf { isPlausibleTeam(it) }
+                if (lines[j].any { it.isDigit() }) null else cleanTeam(lines[j]).takeIf { isValidTeam(it) }
             }.distinctBy { key(it) }
             val orderedCandidates = mutableListOf<String>()
             if (firstTeam != null) {
@@ -137,7 +137,7 @@ object ScoreParser {
                     val raw = lines[j]
                     if (raw.any { it.isDigit() }) continue
                     val candidate = cleanTeam(raw)
-                    if (isPlausibleTeam(candidate)) {
+                    if (isValidTeam(candidate)) {
                         add(found, candidate, score.groupValues[1], score.groupValues[2])
                         break
                     }
@@ -156,7 +156,7 @@ object ScoreParser {
         wicketsText: String
     ) {
         val team = cleanTeam(rawTeam)
-        if (!isPlausibleTeam(team)) return
+        if (!isValidTeam(team)) return
         val runs = runsText.toIntOrNull() ?: return
         val wickets = wicketsText.toIntOrNull() ?: return
         if (runs !in 0..999 || wickets !in 0..10) return
