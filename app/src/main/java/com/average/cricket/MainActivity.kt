@@ -31,7 +31,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var report: TextView
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-    private val galleryPicker = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+    private val galleryPicker = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
         if (uris.isNullOrEmpty()) {
             Toast.makeText(this, "No screenshots selected.", Toast.LENGTH_SHORT).show()
         } else {
