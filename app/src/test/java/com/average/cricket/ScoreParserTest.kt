@@ -69,4 +69,40 @@ class ScoreParserTest {
         assertTrue(ScoreParser.parse("India 182/5").isEmpty())
         assertTrue(ScoreParser.parse("India 182/5\nAustralia 176/8\nEngland 150/4").isEmpty())
     }
+
+    @Test
+    fun parsesCricket24PairedScoresWithTeamLabelsAbove() {
+        val result = ScoreParser.parse(
+            "12.12.2026 (02:35 pm)\nEngland (cyber)\nPakistan (cyber)\n154/7-175/3\nT20 N°10"
+        )
+        assertEquals(1, result.size)
+        assertEquals("England", result[0].first.team)
+        assertEquals(154, result[0].first.runs)
+        assertEquals(7, result[0].first.wickets)
+        assertEquals("Pakistan", result[0].second.team)
+        assertEquals(175, result[0].second.runs)
+        assertEquals(3, result[0].second.wickets)
+    }
+
+    @Test
+    fun parsesMultipleCricket24ScoreBlocks() {
+        val result = ScoreParser.parse(
+            "England (cyber)\nPakistan (cyber)\n154/7-175/3\n--- NEXT SCREENSHOT ---\n" +
+            "Germany (cyber)\nZimbabwe (cyber)\n164/5-131/9\n--- NEXT SCREENSHOT ---\n" +
+            "West Indies (cyber)\nIreland (cyber)\n146/8-99/9"
+        )
+        assertEquals(3, result.size)
+        assertEquals("England", result[0].first.team)
+        assertEquals(154, result[0].first.runs)
+        assertEquals("Pakistan", result[0].second.team)
+        assertEquals(175, result[0].second.runs)
+        assertEquals("Germany", result[1].first.team)
+        assertEquals(164, result[1].first.runs)
+        assertEquals("Zimbabwe", result[1].second.team)
+        assertEquals(131, result[1].second.runs)
+        assertEquals("West Indies", result[2].first.team)
+        assertEquals(146, result[2].first.runs)
+        assertEquals("Ireland", result[2].second.team)
+        assertEquals(99, result[2].second.runs)
+    }
 }
