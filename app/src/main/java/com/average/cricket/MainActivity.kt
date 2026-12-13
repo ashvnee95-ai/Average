@@ -74,11 +74,6 @@ class MainActivity : AppCompatActivity() {
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
             setPadding(12, 12, 12, 12)
             adapter = GalleryAdapter(imageUris, selected)
-            setOnItemClickListener { _, _, position, _ ->
-                val uri = imageUris[position]
-                if (!selected.add(uri)) selected.remove(uri)
-                (adapter as GalleryAdapter).notifyDataSetChanged()
-            }
         }
         val count = TextView(this).apply {
             text = "Selected: 0"
@@ -102,6 +97,7 @@ class MainActivity : AppCompatActivity() {
                 selectAll.text = "Deselect All"
             }
             count.text = "Selected: ${selected.size}"
+            choose.isEnabled = selected.isNotEmpty()
             (grid.adapter as GalleryAdapter).notifyDataSetChanged()
         }
         val choose = Button(this).apply { text = "Process Selected Screenshots"; isEnabled = false }
