@@ -214,6 +214,15 @@ class ScoreParserTest {
     }
 
     @Test
+    fun rejectsOcrFragmentsAndBetSlipLabelsAsTeams() {
+        assertEquals("Ireland", ScoreParser.canonical(" ) Ireland"))
+        assertEquals("Ireland", ScoreParser.canonical("Ireland (cyber)"))
+        assertEquals("Zimbabwe", ScoreParser.canonical("Zimb abwe (c..."))
+        assertTrue(ScoreParser.parse("Afgha 146/5\\nBet slip 101/9").isEmpty())
+        assertTrue(ScoreParser.parse("O Ireland 146/5\\nKB S 101/9").isEmpty())
+    }
+
+    @Test
     fun parsesCricket24ResultsListWithManyInlineTeamScores() {
         val ocr = """
             Cricket 24. Cyber League, T20 N°11
