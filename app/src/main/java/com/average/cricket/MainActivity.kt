@@ -33,8 +33,9 @@ class MainActivity : AppCompatActivity() {
 
     private val galleryPicker = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
         if (uris.isNullOrEmpty()) {
-            Toast.makeText(this, "No screenshots selected.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "No screenshots selected. You can select multiple images in Gallery.", Toast.LENGTH_SHORT).show()
         } else {
+            Toast.makeText(this, "${uris.size} screenshot(s) selected.", Toast.LENGTH_SHORT).show()
             processScreenshots(uris)
         }
     }
@@ -97,10 +98,16 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(0xFF092B63.toInt())
         })
         root.addView(Button(this).apply {
-            text = "Add Match Screenshots"
+            text = "Select Multiple Screenshots (up to 50)"
             setTextColor(0xFFFFFFFF.toInt())
             backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF123C78.toInt())
             setOnClickListener { openGallery() }
+        })
+        root.addView(TextView(this).apply {
+            text = "In Gallery, tap the selection circles on multiple screenshots, then tap Add/Done. All selected images will be read one by one."
+            textSize = 13f
+            setTextColor(0xFF526B87.toInt())
+            setPadding(4, 6, 4, 12)
         })
         root.addView(TextView(this).apply { text = "Team 1"; textSize = 16f; setTextColor(0xFF102B55.toInt()); setPadding(0, 16, 0, 4) })
         teamOne = Spinner(this); root.addView(teamOne)
