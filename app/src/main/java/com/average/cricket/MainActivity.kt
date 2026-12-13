@@ -49,32 +49,36 @@ class MainActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 28, 24, 24)
-            setBackgroundColor(0xFFF7F8F6.toInt())
+            setBackgroundColor(0xFF071A36.toInt())
         }
         root.addView(TextView(this).apply {
-            text = "AVERAGE"; textSize = 28f; setTextColor(0xFF176B45.toInt())
+            text = "AVERAGE"; textSize = 30f; setTextColor(0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER; setPadding(0, 8, 0, 20)
         })
         root.addView(Button(this).apply {
             text = "Add Match Screenshots"
+            setTextColor(0xFF071A36.toInt())
+            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFFFFC928.toInt())
             setOnClickListener { picker.launch("image/*") }
         })
-        root.addView(TextView(this).apply { text = "Team 1"; textSize = 16f; setPadding(0, 16, 0, 4) })
+        root.addView(TextView(this).apply { text = "Team 1"; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()); setPadding(0, 16, 0, 4) })
         teamOne = Spinner(this); root.addView(teamOne)
         root.addView(TextView(this).apply {
-            text = "VS"; textSize = 22f; gravity = Gravity.CENTER; setPadding(0, 8, 0, 8)
+            text = "VS"; textSize = 22f; setTextColor(0xFFFFC928.toInt()); gravity = Gravity.CENTER; setPadding(0, 8, 0, 8)
         })
-        root.addView(TextView(this).apply { text = "Team 2"; textSize = 16f })
+        root.addView(TextView(this).apply { text = "Team 2"; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()) })
         teamTwo = Spinner(this); root.addView(teamTwo)
         root.addView(Button(this).apply {
-            text = "Calculate Averages"; setOnClickListener { calculate() }
+            text = "Calculate Averages"; setTextColor(0xFFFFFFFF.toInt()); backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF174A91.toInt()); setOnClickListener { calculate() }
         })
         root.addView(Button(this).apply {
             text = "Match History / Manage Records"
+            setTextColor(0xFFFFFFFF.toInt())
+            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF174A91.toInt())
             setOnClickListener { showHistory() }
         })
         report = TextView(this).apply {
-            textSize = 17f; setTextColor(0xFF202820.toInt()); setPadding(4, 20, 4, 8)
+            textSize = 17f; setTextColor(0xFFFFFFFF.toInt()); setPadding(4, 20, 4, 8)
         }
         root.addView(report)
         setContentView(ScrollView(this).apply { addView(root) })
