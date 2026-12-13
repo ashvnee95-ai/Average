@@ -117,6 +117,7 @@ object ScoreParser {
     private fun cleanTeam(raw: String): String {
         return raw.replace(noise, "")
             .replace(Regex("""(?i)\b(\d+\.?\d*\s*ov(?:ers?)?)\b.*$"""), "")
+            .replace(Regex("""\s*\([^)]*$"""), "")
             .replace(Regex("""[^A-Za-zÀ-ÿ .’'()_-]"""), " ")
             .trim().replace(Regex("""\s+"""), " ")
             .trim('.', ':', '|', '-', '_')
