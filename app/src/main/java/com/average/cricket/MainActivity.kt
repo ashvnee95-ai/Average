@@ -165,23 +165,34 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun processScreenshots(uris: List<Uri>) {
+        val progress = android.app.ProgressDialog(this).apply {
+            setMessage("Reading selected screenshots...")
+            setCancelable(false)
+            setProgressStyle(android.app.ProgressDialog.STYLE_SPINNER)
+            show()
+        }
         val results = arrayOfNulls<String>(uris.size)
         var remaining = uris.size
+        fun finishIfReady() {
+            remaining--
+            if (remaining == 0) runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    progress.dismiss()
+                    review(results.filterNotNull().joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
+                } else {
+                    progress.dismiss()
+                }
+            }
+        }
         uris.forEachIndexed { index, uri ->
             try {
                 recognizer.process(InputImage.fromFilePath(this, uri))
                     .addOnSuccessListener { results[index] = it.text }
                     .addOnFailureListener { results[index] = "OCR error: " + (it.localizedMessage ?: "Unknown error") }
-                    .addOnCompleteListener {
-                        remaining--
-                        if (remaining == 0) runOnUiThread {
-                            review(results.filterNotNull().joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
-                        }
-                    }
+                    .addOnCompleteListener { finishIfReady() }
             } catch (e: Exception) {
                 results[index] = "Could not read image: " + (e.localizedMessage ?: "")
-                remaining--
-                if (remaining == 0) review(results.filterNotNull().joinToString("\n\n--- NEXT SCREENSHOT ---\n\n"))
+                finishIfReady()
             }
         }
     }
