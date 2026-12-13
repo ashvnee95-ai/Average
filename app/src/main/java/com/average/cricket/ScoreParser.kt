@@ -48,8 +48,8 @@ object ScoreParser {
             val wickets = row.groupValues[3].toIntOrNull() ?: continue
             if (runs in 0..999 && wickets in 0..10) scoreRows.add(Innings(canonical(rawTeam), runs, wickets))
         }
-        if (scoreRows.size >= 2) {
-            val rowMatches = scoreRows.chunked(2).filter { it.size == 2 }.map { MatchRecord(it[0], it[1]) }
+        if (scoreRows.size >= 2 && scoreRows.size % 2 == 0) {
+            val rowMatches = scoreRows.chunked(2).map { MatchRecord(it[0], it[1]) }
             if (rowMatches.isNotEmpty()) return rowMatches.distinctBy { matchKey(it) }
         }
 
@@ -72,6 +72,7 @@ object ScoreParser {
                 if (candidates.size >= 2) break
             }
             if (candidates.size >= 2) {
+                if (prefix.isEmpty() && suffix.isEmpty()) candidates.reverse()
                 pairedMatches.add(MatchRecord(
                     Innings(canonical(candidates[0]), scores[0].groupValues[1].toInt(), scores[0].groupValues[2].toInt()),
                     Innings(canonical(candidates[1]), scores[1].groupValues[1].toInt(), scores[1].groupValues[2].toInt())
