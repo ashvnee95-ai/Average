@@ -164,4 +164,33 @@ class ScoreParserTest {
         assertEquals(153, result[3].first.runs)
         assertEquals(155, result[3].second.runs)
     }
+    @Test
+    fun parsesBetDetailsScreenshotWithTruncatedCyberTeamLabels() {
+        val ocr = """
+            03.10.2026 (04:57 pm)
+            Single No 88217238091
+            Odds 2.23
+            Stake 100
+            Winnings 223
+            Status Paid out
+            Cricket. Cricket 24. Cyber League
+            03.10.2026 (03:35 pm)
+            Zimb abwe (c...
+            West Indies (...
+            141/7 - 144/8
+            Team 2 Total Wickets Lost Over 6.5
+            Status Win
+            Additional information
+            T20 No 11
+        """.trimIndent()
+        val result = ScoreParser.parse(ocr)
+        assertEquals(1, result.size)
+        assertEquals("Zimbabwe", result[0].first.team)
+        assertEquals(141, result[0].first.runs)
+        assertEquals(7, result[0].first.wickets)
+        assertEquals("West Indies", result[0].second.team)
+        assertEquals(144, result[0].second.runs)
+        assertEquals(8, result[0].second.wickets)
+    }
+
 }
