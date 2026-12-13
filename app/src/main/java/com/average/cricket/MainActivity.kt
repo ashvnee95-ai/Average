@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun review(ocr: String) {
-        val screenshotBlocks = ocr.split(Regex("""(?i)\\n\\s*--- NEXT SCREENSHOT ---\\s*\\n"""))
+        val screenshotBlocks = ocr.split("\n\n--- NEXT SCREENSHOT ---\n\n")
         val parsedPerScreenshot = screenshotBlocks.map { ScoreParser.parse(it) }
         val unreadableCount = parsedPerScreenshot.count { it.isEmpty() }
         // Keep every selected screenshot in the review: successfully parsed blocks become clean score rows;
